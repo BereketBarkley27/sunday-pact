@@ -3,6 +3,7 @@ import SwiftUI
 struct WeekView: View {
     let state: PactState
     let openBuddy: () -> Void
+    @Binding var covered: Bool  // the check-in sheet is up, or still sliding away
     @Environment(Store.self) private var store
     @State private var checkingIn = false
 
@@ -18,7 +19,7 @@ struct WeekView: View {
                 if state.streak.contains(where: \.bloom) { streak }
                 if let round = state.round {
                     if round.isIn && !round.posted {
-                        Button("Post my week") { checkingIn = true }.buttonStyle(MainButton())
+                        Button("Post my week") { covered = true; checkingIn = true }.buttonStyle(MainButton())
                     }
                     if let watcher = round.watcher, let nudge = watcher.nudge, !round.posted {
                         card(title: "\(watcher.name) is checking in", text: nudge)
@@ -43,7 +44,7 @@ struct WeekView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Color.white)
         .sensoryFeedback(.success, trigger: state.round?.bloomed == true) { _, bloomed in bloomed }
-        .fullScreenCover(isPresented: $checkingIn) {
+        .fullScreenCover(isPresented: $checkingIn, onDismiss: { covered = false }) {
             if let mine = state.round?.mine { CheckInView(promises: mine.promises, others: state.members.count > 1) }
         }
     }
@@ -52,7 +53,8 @@ struct WeekView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TreeView(leaves: leaves, bloomed: state.round?.bloomed ?? false).padding(.bottom, 8)
+            TreeView(leaves: leaves, bloomed: state.round?.bloomed ?? false, paused: covered,
+                     bloomID: state.round.map { "\(state.me.id) \($0.sunday)" }).padding(.bottom, 8)
             Text(headline).font(.title(26))
             Text(detail).font(.body(15)).foregroundStyle(Color.pale)
         }

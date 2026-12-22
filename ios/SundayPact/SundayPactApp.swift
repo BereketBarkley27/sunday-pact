@@ -71,15 +71,17 @@ struct MainView: View {
     enum Tab: String { case week, buddy, me }
     let state: PactState
     @State private var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .week
+    @State private var covered = false
 
     var body: some View {
         TabView(selection: $tab) {
-            WeekView(state: state, openBuddy: { tab = .buddy })
+            WeekView(state: state, openBuddy: { tab = .buddy }, covered: $covered)
                 .tabItem { Label("Week", systemImage: "leaf") }.tag(Tab.week)
             BuddyView(state: state, openWeek: { tab = .week })
                 .tabItem { Label("Buddy", systemImage: "bubble.left") }.tag(Tab.buddy)
             MeView(state: state)
                 .tabItem { Label("Me", systemImage: "person") }.tag(Tab.me)
         }
+        .overlay { BadgeCelebration(state: state, held: covered) }
     }
 }
