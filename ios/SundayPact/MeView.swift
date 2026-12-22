@@ -6,7 +6,6 @@ struct MeView: View {
     @State private var reminding = false
     @State private var denied = false
     @State private var leaving = false
-    @State private var removing: Member?
 
     private var badges: [Badge] { state.badges.all }
 
@@ -33,12 +32,6 @@ struct MeView: View {
             Button("Leave and delete my data", role: .destructive) { Task { await store.leave() } }
         } message: {
             Text("This deletes your resolutions, notes and replies. It can’t be undone.")
-        }
-        .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { member in
-            Button("Remove and delete their data", role: .destructive) {
-                Task { await store.change("DELETE", "/api/members/\(member.id)") }
-            }
         }
     }
 
@@ -78,9 +71,8 @@ struct MeView: View {
                     Avatar(name: member.name, index: state.members.firstIndex { $0.id == member.id } ?? 0, size: 36)
                     Text(member.id == state.me.id ? "\(member.name) (you)" : member.name)
                     Spacer()
-                    if state.me.creator && member.id != state.me.id {
-                        Button("Remove") { removing = member }.buttonStyle(TextLink(color: .muted)).accessibilityLabel("Remove \(member.name)")
-                    }
+                    if member.blocked { Text("Blocked").font(.body(14)).foregroundStyle(Color.muted) }
+                    if member.id != state.me.id { PersonMenu(member: member, canRemove: state.me.creator).padding(.trailing, -12) }
                 }
                 .frame(minHeight: 44)
             }
@@ -88,6 +80,7 @@ struct MeView: View {
                 ShareLink(item: url, message: Text("Join \(state.group.name) on Sunday Pact")) { Text("Invite friends") }.buttonStyle(MainButton())
             }
             Button("Leave group and delete my data") { leaving = true }.buttonStyle(TextLink(color: .muted)).frame(maxWidth: .infinity)
+            PolicyLinks().frame(maxWidth: .infinity)
         }
     }
 

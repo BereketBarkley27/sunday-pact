@@ -1,5 +1,5 @@
 """Database tables. Works with SQLite (local) and Postgres (hosted)."""
-from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Integer, MetaData, String, Table,
+from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Integer, MetaData, String, Table, Text,
                         UniqueConstraint, create_engine, event)
 
 meta = MetaData()
@@ -61,6 +61,15 @@ boosts = Table(
     "boosts", meta, Column("id", Integer, primary_key=True), ref("group_id.groups"),
     Column("sunday", Date, nullable=False), Column("from_id", Integer, nullable=False), Column("to_id", Integer, nullable=False),
     UniqueConstraint("sunday", "from_id", "to_id"))
+
+blocks = Table(  # hides both people's words from each other
+    "blocks", meta, Column("id", Integer, primary_key=True), ref("group_id.groups"),
+    Column("by_id", Integer, nullable=False), Column("who_id", Integer, nullable=False), UniqueConstraint("by_id", "who_id"))
+
+reports = Table(  # only the app's owner reads these, with reports.py
+    "reports", meta, Column("id", Integer, primary_key=True), ref("group_id.groups"),
+    Column("by_id", Integer, nullable=False), Column("member_id", Integer, nullable=False), Column("reason", String(10), nullable=False),
+    Column("seen", Text, nullable=False), Column("made_at", DateTime, nullable=False), Column("open", Boolean, nullable=False, default=True))
 
 
 def connect(url):

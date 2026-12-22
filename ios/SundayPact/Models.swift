@@ -31,6 +31,7 @@ struct Member: Decodable, Identifiable {
     let id: Int
     let name: String
     let goals: Int
+    let blocked: Bool  // by me; people aren't told when someone blocks them
 }
 
 struct Goal: Decodable, Identifiable {

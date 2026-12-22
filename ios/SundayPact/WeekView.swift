@@ -35,7 +35,8 @@ struct WeekView: View {
                     VStack(spacing: 0) {
                         ForEach(ordered(round)) { person in
                             Divider().overlay(Color.line)
-                            FeedRow(person: person, index: index(of: person.id), canDare: canDare(person))
+                            FeedRow(person: person, member: person.mine ? nil : state.members.first { $0.id == person.id },
+                                    index: index(of: person.id), canDare: canDare(person))
                         }
                     }
                 } else {
@@ -177,6 +178,7 @@ struct WeekView: View {
 private struct FeedRow: View {
     enum Writing: Equatable { case reply, dare }
     let person: Person
+    let member: Member?  // nil for me, and for people who left
     let index: Int
     let canDare: Bool
     @Environment(Store.self) private var store
@@ -191,6 +193,7 @@ private struct FeedRow: View {
                     Text(person.mine ? "You" : person.name).font(.strong(16))
                     Spacer()
                     Text(status).font(.strong(14)).foregroundStyle(person.posted ? Color.leaf : .muted)
+                    if let member, person.open { PersonMenu(member: member).frame(height: 24).padding(.trailing, -12) }
                 }
                 .frame(minHeight: person.open ? 24 : 40)  // a closed row lines up with the middle of the avatar
                 if person.open { opened }
@@ -222,6 +225,21 @@ private struct FeedRow: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(Color(hex: 0xF1F6F3), in: .rect(cornerRadius: 14))
         }
+        if member?.blocked == true {
+            Text("Blocked. You won’t see each other’s words.").font(.body(14)).foregroundStyle(Color.muted)
+        } else {
+            actions
+        }
+        if let writing {
+            VStack(alignment: .leading, spacing: 8) {
+                Field(label: writing == .dare ? "I dare \(person.name) to" : "Your reply", text: $text, limit: writing == .dare ? 120 : 200, lines: 2)
+                Button(writing == .dare ? "Send dare" : "Send reply") { send(writing) }
+                    .buttonStyle(ChoiceButton(picked: true)).disabled(text.trimmed.isEmpty || store.busy)
+            }
+        }
+    }
+
+    private var actions: some View {
         HStack(spacing: 20) {
             if person.mine {
                 if let cheers = person.cheers, !cheers.isEmpty {
@@ -237,13 +255,6 @@ private struct FeedRow: View {
             }
             Button("Reply") { start(.reply) }.buttonStyle(TextLink(color: .muted))
             if canDare { Button("Dare") { start(.dare) }.buttonStyle(TextLink(color: .muted)) }
-        }
-        if let writing {
-            VStack(alignment: .leading, spacing: 8) {
-                Field(label: writing == .dare ? "I dare \(person.name) to" : "Your reply", text: $text, limit: writing == .dare ? 120 : 200, lines: 2)
-                Button(writing == .dare ? "Send dare" : "Send reply") { send(writing) }
-                    .buttonStyle(ChoiceButton(picked: true)).disabled(text.trimmed.isEmpty || store.busy)
-            }
         }
     }
 
@@ -278,7 +289,7 @@ private struct EncourageRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 18) {
                     ForEach(Array(state.members.enumerated()), id: \.element.id) { i, member in
-                        if member.id != state.me.id { friend(member, index: i) }
+                        if member.id != state.me.id && !member.blocked { friend(member, index: i) }
                     }
                 }
             }

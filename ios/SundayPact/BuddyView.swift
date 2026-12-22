@@ -55,6 +55,8 @@ struct BuddyView: View {
                 Text(buddy.name).font(.strong(17))
                 Text("Your buddy this week").font(.body(14)).foregroundStyle(Color.muted)
             }
+            Spacer()
+            if let member = state.members.first(where: { $0.id == buddy.id }) { PersonMenu(member: member).padding(.trailing, -12) }
         }
         pairStreak(buddy)
         Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(28))
