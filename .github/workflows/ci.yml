@@ -21,30 +21,12 @@ jobs:
     needs: server
     runs-on: macos-latest
     timeout-minutes: 25
-    permissions:
-      contents: write  # only to update the ci-screenshots branch below
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.13" }
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -version
           xcodebuild -project ios/SundayPact.xcodeproj -scheme SundayPact -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
-            | tee build.log | grep -E '(error|warning):|BUILD'
-      - name: Screenshots
-        run: ios/screenshots.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: screenshots, path: shots, if-no-files-found: ignore }
-      - name: Save results to the ci-screenshots branch
-        if: always() && github.event_name != 'pull_request'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |  # one commit, replaced every time, so the pictures never pile up
-          mkdir -p shots && cd shots
-          grep -E '(error|warning):|BUILD' ../build.log | sort -u > build.txt || true
-          git init -q -b ci-screenshots && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Results for ${{ github.sha }}"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" ci-screenshots
+            | grep -E '(error|warning):|BUILD' | sed -E 's/^(.*error: .*)$/::error::\1/'

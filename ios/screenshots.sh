@@ -1,8 +1,10 @@
 #!/bin/bash
-# Runs the built app in the simulator against the demo server and saves a picture of each main screen in shots/.
+# On a Mac: builds the app, runs it in the simulator against the demo server, and saves a picture of each main screen in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p shots
+[ -d build/Build ] || xcodebuild -quiet -project ios/SundayPact.xcodeproj -scheme SundayPact -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 python3 -m venv build/venv && build/venv/bin/pip -q install -r server/requirements-dev.txt
 (cd server && exec ../build/venv/bin/python demo.py ../build/tokens.json) & server=$!
 trap 'kill $server' EXIT
