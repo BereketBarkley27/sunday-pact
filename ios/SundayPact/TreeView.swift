@@ -36,6 +36,9 @@ struct TreeView: View {
             ZStack {
                 branches.stroke(Color.branch, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 trunk.stroke(Color.branch, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                ForEach(Array(leaves.count..<max(leaves.count, spots.count)), id: \.self) { i in  // a branch nobody has a promise for ends in a bud
+                    Circle().fill(Color.branch).frame(width: 12, height: 12).position(spots[i])
+                }
                 ForEach(Array(leaves.enumerated()), id: \.offset) { i, leaf in
                     leafView(leaf, order: i).position(spots[i])
                 }

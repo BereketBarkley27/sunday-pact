@@ -186,7 +186,7 @@ private struct FeedRow: View {
                     Spacer()
                     Text(status).font(.strong(14)).foregroundStyle(person.posted ? Color.leaf : .muted)
                 }
-                .frame(minHeight: 24)
+                .frame(minHeight: person.open ? 24 : 40)  // a closed row lines up with the middle of the avatar
                 if person.open { opened }
             }
         }
