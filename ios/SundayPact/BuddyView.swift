@@ -1,0 +1,82 @@
+import SwiftUI
+
+struct BuddyView: View {
+    let state: PactState
+    let openWeek: () -> Void
+    @Environment(Store.self) private var store
+    @State private var message = "Hey, no pressure, just checking in. How did this week go? Even “it didn’t” counts as posting."
+
+    private var buddy: Person? { state.round?.people.first { $0.id == state.round?.buddy?.id } }
+    private var sent: String? { state.round?.buddy?.nudge }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let buddy {
+                    about(buddy)
+                } else {
+                    Text("Your buddy").font(.title(30))
+                    Text(state.members.count < 2 ? "Buddies start once a friend joins the group." : "Buddies are picked each Sunday. Yours will be here on \(Day.long(state.next)).")
+                        .foregroundStyle(Color.muted)
+                }
+                if let watcher = state.round?.watcher {
+                    Text("\(watcher.name) is checking on you. Buddies rotate every Sunday.").font(.body(14)).foregroundStyle(Color.muted)
+                }
+            }
+            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .refreshable { await store.load() }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color.white)
+    }
+
+    @ViewBuilder private func about(_ buddy: Person) -> some View {
+        HStack(spacing: 14) {
+            Avatar(name: buddy.name, index: state.members.firstIndex { $0.id == buddy.id } ?? 0, size: 56)
+            VStack(alignment: .leading) {
+                Text(buddy.name).font(.strong(17))
+                Text("Your buddy this week").font(.body(14)).foregroundStyle(Color.muted)
+            }
+        }
+        Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(28))
+        VStack(spacing: 0) {
+            ForEach(Array(buddy.promises.enumerated()), id: \.offset) { _, promise in
+                Divider().overlay(Color.line)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(promise.text).font(.strong(16))
+                        if !promise.weekly.isEmpty { Text(promise.weekly).font(.body(14)).foregroundStyle(Color.muted) }
+                    }
+                    Spacer()
+                    Text(promise.kept == nil ? (buddy.posted ? "Hidden" : "No update") : promise.kept == true ? "Kept" : "Not this week")
+                        .font(.body(15)).foregroundStyle(promise.kept == true ? Color.leaf : .muted)
+                }
+                .padding(.vertical, 12)
+            }
+            Divider().overlay(Color.line)
+        }
+        if buddy.posted {
+            if sent != nil {
+                HStack(spacing: 14) {
+                    Image(systemName: "bubble.left.fill").foregroundStyle(Color.deep).frame(width: 52, height: 52).background(Color.fresh, in: LeafShape())
+                    VStack(alignment: .leading) {
+                        Text("You checked in, they showed up").font(.title(19))
+                        Text("That’s what a buddy is for").font(.body(15)).foregroundStyle(Color.pale)
+                    }
+                }
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.white)
+                .background(Color.deep, in: .rect(cornerRadius: 20))
+            }
+            Button("See the group’s week", action: openWeek).buttonStyle(MainButton())
+        } else if let sent {
+            Text(sent).padding(14).background(Color.mist, in: .rect(cornerRadius: 18)).frame(maxWidth: .infinity, alignment: .trailing)
+            Text("\(buddy.name) sees this when they open the app. A text gets there faster.").font(.body(15)).foregroundStyle(Color.muted)
+            ShareLink(item: sent) { Text("Text it too") }.buttonStyle(MainButton())
+        } else {
+            Text("You’re their buddy, so this one is yours.").foregroundStyle(Color.muted)
+            Field(label: "Your message", text: $message, limit: 280, lines: 4)
+            Button("Send to \(buddy.name)") { Task { await store.change("POST", "/api/nudge", ["text": message.trimmed]) } }
+                .buttonStyle(MainButton()).disabled(message.trimmed.isEmpty || store.busy)
+        }
+    }
+}

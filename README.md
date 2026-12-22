@@ -1,1 +1,26 @@
-# sunday-pact
+# Sunday Pact
+
+An iPhone app for keeping New Year's resolutions with friends. Everyone promises something small each week. On Sunday you post how it went, and only then see how your friends did. Every kept promise grows a leaf on the group's tree.
+
+- `ios/` is the SwiftUI app (iOS 17+). Open `ios/SundayPact.xcodeproj` in Xcode 16 or later.
+- `server/` is the Python API that friends' phones share. It uses SQLite on your computer and Postgres when hosted.
+
+## Try it
+
+Start the demo server, which fills in a made-up group:
+
+```bash
+cd server
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python demo.py
+```
+
+Then run the app in the simulator from Xcode. To sign in as someone from the demo, add the launch arguments that `demo.py` prints (Product > Scheme > Edit Scheme > Run > Arguments). For an empty server, run `app.py` instead.
+
+Run the server tests with `.venv/bin/pytest`. They also run on Postgres if you set `TEST_DATABASE_URL`, and they **delete everything** in that database.
+
+## Before it goes on real phones
+
+1. Host `server/` (it has a Dockerfile) with a Postgres database, and set `DATABASE_URL`.
+2. Put the server's `https://` address in the Release `API_BASE_URL` build setting. It is a placeholder now.
+3. Choose your team and bundle identifier under Signing & Capabilities.
