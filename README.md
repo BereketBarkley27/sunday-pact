@@ -24,7 +24,7 @@ Run the server tests with `.venv/bin/pytest`. They also run on Postgres if you s
 1. Host `server/` (it has a Dockerfile) with a Postgres database, and set `DATABASE_URL`.
 2. Set `CONTACT_EMAIL` on the server. The privacy policy and group rules (`/privacy`, `/rules`) show it. Read both pages before publishing them.
 3. Put the server's `https://` address in the Release `API_BASE_URL` build setting. It is a placeholder now.
-4. Choose your team and bundle identifier under Signing & Capabilities.
+4. Choose your team for both targets, `SundayPact` and `SundayPactWidgets`, under Signing & Capabilities. They share the App Group `group.app.sundaypact.ios`. If you change the bundle identifier, change the group in both `.entitlements` files and in `WidgetSnapshot.swift`.
 
 ## Reports
 

@@ -29,6 +29,7 @@ final class Store {
         do {
             let fresh: PactState = try await api.get("/api/state")
             state = fresh
+            WidgetSnapshot.publish(fresh)
             loadFailed = false
         } catch let error as APIError where error.status == 401 {
             signOut()
@@ -105,6 +106,7 @@ final class Store {
         api.token = nil
         state = nil
         finishedSetup = false
+        WidgetSnapshot.publish(nil)
         Reminder.turnOff()
     }
 
