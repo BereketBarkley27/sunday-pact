@@ -79,6 +79,7 @@ struct Field: View {
                 .lineLimit(lines, reservesSpace: lines > 1)
                 .font(.body(16))
                 .foregroundStyle(Color.ink)
+                .accessibilityLabel(label)
                 .padding(14)
                 .background(.white, in: .rect(cornerRadius: 12))
                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.edge) }

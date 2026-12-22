@@ -93,6 +93,23 @@ def test_results_stay_hidden_until_you_post(world):
     assert ana["cheers"] == ["Ben"] and ana["replies"] == [{"who": "Ben", "text": "Nice"}]
 
 
+def test_an_open_week_does_not_break_the_streak(world):
+    a, b = world.group("Ana", "Ben")
+    world.at(2027, 1, 3, 18)
+    post(a, True, True), post(b, True, True)
+    first = {"sunday": "2027-01-03", "bloom": True}
+    assert state(a)["streak"] == [first]
+    world.at(2027, 1, 10, 18)
+    post(a, True, True)
+    assert state(a)["streak"] == [first]  # Ben could still make it bloom
+    post(b, False, False)
+    assert state(a)["streak"] == [first, {"sunday": "2027-01-10", "bloom": False}]  # everyone posted, so it is decided
+    world.at(2027, 1, 17, 18)
+    post(a, True, True)
+    world.at(2027, 1, 24, 18)  # Ben never posted, and the week is over
+    assert [w["bloom"] for w in state(a)["streak"]] == [True, False, False]
+
+
 def test_private_goal_hides_words_not_result(world):
     a, b = world.group("Ana", "Ben")
     a.patch(f"/api/goals/{state(a)['goals'][0]['id']}", json=dict(hidden=True))

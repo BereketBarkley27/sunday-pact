@@ -281,7 +281,7 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
         return out
 
     def scores(c, g, me, r):
-        """Did the tree bloom each Sunday? This Sunday stays secret until I post."""
+        """Did the tree bloom each Sunday? This Sunday stays secret until I post, and only counts once it is decided."""
         if not r:
             return [], False
         mine = c.execute(select(posts).where(posts.c.round_id == r.id, posts.c.member_id == me.id)).first()
@@ -290,8 +290,13 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
                                 func.count(entries.c.id).filter(entries.c.kept.is_(True)))
                          .outerjoin(posts, posts.c.round_id == rounds.c.id).outerjoin(entries, entries.c.post_id == posts.c.id)
                          .where(rounds.c.group_id == g.id).group_by(rounds.c.id, rounds.c.sunday).order_by(rounds.c.sunday)).all()
-        return [{"sunday": sunday.isoformat(), "bloom": total > 0 and kept >= target(total)}
-                for rid, sunday, total, kept in rows if rid != r.id or unlocked], unlocked
+        waiting = c.scalar(select(func.count()).select_from(posts).where(posts.c.round_id == r.id, posts.c.posted_at.is_(None)))
+        out = []
+        for rid, sunday, total, kept in rows:
+            bloom = total > 0 and kept >= target(total)
+            if rid != r.id or (unlocked and total > 0 and (bloom or not waiting)):
+                out.append({"sunday": sunday.isoformat(), "bloom": bloom})
+        return out, unlocked
 
     def target(total):
         return math.ceil(total * TARGET_SHARE - 1e-9)

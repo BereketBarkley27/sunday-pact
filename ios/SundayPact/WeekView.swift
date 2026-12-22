@@ -15,7 +15,7 @@ struct WeekView: View {
                     Text(Day.long(state.round?.sunday ?? state.next)).font(.body(14)).foregroundStyle(Color.muted)
                 }
                 hero
-                if !state.streak.isEmpty { streak }
+                if state.streak.contains(where: \.bloom) { streak }
                 if let round = state.round {
                     if round.isIn && !round.posted {
                         Button("Post my week") { checkingIn = true }.buttonStyle(MainButton())
@@ -85,7 +85,7 @@ struct WeekView: View {
         guard round.unlocked else {
             return done == 0 ? "Be the first to post this week." : "\(done) \(done == 1 ? "friend has" : "friends have") posted. Share your week to see how they did."
         }
-        if round.bloomed { return "\(round.kept ?? 0) of \(round.total) promises kept. The group hit its target of \(round.target)." }
+        if round.bloomed { return "\(round.kept ?? 0) of \(round.total) kept. You needed \(round.target)." }
         let gap = round.target - (round.kept ?? 0), more = "\(gap) more \(gap == 1 ? "leaf" : "leaves") to bloom"
         if !round.waiting.isEmpty { return "\(more). Still waiting on \(round.waiting.map(\.name).formatted())." }
         return state.group.stake.isEmpty ? "\(gap) short of blooming. New week, new leaves." : "\(gap) short of blooming. You all agreed: \(state.group.stake)."
@@ -95,7 +95,7 @@ struct WeekView: View {
         let run = state.streak.reversed().prefix { $0.bloom }.count
         return HStack {
             Text("Bloom streak").font(.strong(15))
-            Text(run == 1 ? "1 Sunday" : "\(run) Sundays").font(.body(15)).foregroundStyle(Color.muted)
+            Text(run == 0 ? "Bloom next Sunday to restart it" : run == 1 ? "1 Sunday" : "\(run) Sundays").font(.body(15)).foregroundStyle(Color.muted)
             Spacer()
             HStack(spacing: 6) {
                 ForEach(state.streak.suffix(5), id: \.sunday) { week in
