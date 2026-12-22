@@ -30,6 +30,24 @@ struct BuddyView: View {
         .background(Color.white)
     }
 
+    private func pairStreak(_ buddy: Person) -> some View {
+        let run = state.round?.buddy?.streak ?? 0
+        return HStack(spacing: 14) {
+            Text("\(run)").font(.title(22)).contentTransition(.numericText())
+                .frame(width: 48, height: 48).foregroundStyle(run > 0 ? Color.white : .leaf)
+                .background(run > 0 ? Color.leaf : .pale, in: LeafShape())
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your streak with \(buddy.name)").font(.strong(16))
+                Text(run == 0 ? "Both post this week to start one." : run == 1 ? "You both posted last time you were buddies." : "You both posted the last \(run) times you were buddies.")
+                    .font(.body(14)).foregroundStyle(Color.muted)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.mist, in: .rect(cornerRadius: 18))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Your streak with \(buddy.name): \(run)")
+    }
+
     @ViewBuilder private func about(_ buddy: Person) -> some View {
         HStack(spacing: 14) {
             Avatar(name: buddy.name, index: state.members.firstIndex { $0.id == buddy.id } ?? 0, size: 56)
@@ -37,7 +55,10 @@ struct BuddyView: View {
                 Text(buddy.name).font(.strong(17))
                 Text("Your buddy this week").font(.body(14)).foregroundStyle(Color.muted)
             }
+            Spacer()
+            if let member = state.members.first(where: { $0.id == buddy.id }) { PersonMenu(member: member).padding(.trailing, -12) }
         }
+        pairStreak(buddy)
         Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(28))
         VStack(spacing: 0) {
             ForEach(Array(buddy.promises.enumerated()), id: \.offset) { _, promise in

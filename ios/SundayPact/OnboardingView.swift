@@ -57,6 +57,7 @@ private struct Page<Content: View, Buttons: View>: View {
     var text = ""
     var at: Int?
     var back: Draft.Step?
+    var goBack: (() -> Void)?  // instead of `back`, when going back does more
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
     @Environment(Store.self) private var store
@@ -86,8 +87,8 @@ private struct Page<Content: View, Buttons: View>: View {
 
     private var bar: some View {
         HStack(spacing: 8) {
-            if let back {
-                Button { store.draft.step = back } label: {
+            if back != nil || goBack != nil {
+                Button { if let goBack { goBack() } else if let back { store.draft.step = back } } label: {
                     Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).contentShape(.rect)
                 }
                 .foregroundStyle(Color.ink).accessibilityLabel("Back").disabled(store.busy)
@@ -98,7 +99,7 @@ private struct Page<Content: View, Buttons: View>: View {
                         Capsule().fill(i <= at ? Color.leaf : .mist).frame(height: 6)
                     }
                 }
-                .padding(.leading, back == nil ? 12 : 0)
+                .padding(.leading, back == nil && goBack == nil ? 12 : 0)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Step \(at) of \(count)")
             }
             Spacer(minLength: 0)
@@ -157,11 +158,12 @@ private struct ResolutionPage: View {
 
     var body: some View {
         @Bindable var store = store
-        Page(title: "What do you want to do this year?", text: intro, at: 1, back: store.signedIn ? nil : .welcome) {
+        Page(title: another ? "What else this year?" : "What do you want to do this year?", text: intro, at: 1,
+             back: store.signedIn ? nil : .welcome, goBack: another ? { store.draft.skipThis() } : nil) {
             Field(label: "My resolution", prompt: "Read more books", text: $store.draft.resolution).submitLabel(.done)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Or try one of these").font(.strong(14)).foregroundStyle(Color.muted)
-                ForEach(Self.ideas, id: \.self) { idea in
+                ForEach(Self.ideas.filter { idea in !store.draft.others.contains { $0.text == idea } }, id: \.self) { idea in
                     Button { store.draft.resolution = idea } label: {
                         HStack(spacing: 12) {
                             LeafShape().fill(store.draft.resolution == idea ? Color.leaf : .pale).frame(width: 14, height: 14)
@@ -179,13 +181,17 @@ private struct ResolutionPage: View {
                 store.draft.suggest()
                 store.draft.step = .promise
             }
-            .buttonStyle(MainButton()).disabled(store.draft.resolution.trimmed.isEmpty)
+            .buttonStyle(MainButton()).disabled(store.draft.resolution.trimmed.isEmpty || store.draft.repeats)
+            if another { Button("Skip this one") { store.draft.skipThis() }.buttonStyle(TextLink()) }
         }
     }
 
+    private var another: Bool { !store.draft.others.isEmpty }
+
     private var intro: String {
-        if let found = store.found { return "You’re joining \(found.group). Bring one resolution to start." }
-        return "Pick one to start. You can add two more later."
+        if another { return store.draft.others.count == 1 ? "This is your second. You can bring up to three." : "This is your third and last." }
+        if let found = store.found { return "You’re joining \(found.group). Bring one to three resolutions." }
+        return "Start with one. You can bring up to three."
     }
 }
 
@@ -203,9 +209,32 @@ private struct PromisePage: View {
             Field(label: "Each week I promise", prompt: "Do it once", text: $store.draft.weekly).submitLabel(.done)
             Text("Keep it and a leaf grows on your group’s tree. You can change it any time.")
                 .font(.body(15)).foregroundStyle(Color.muted)
+            if !store.draft.others.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Also this year").font(.strong(14)).foregroundStyle(Color.muted)
+                    ForEach(store.draft.others, id: \.text) { goal in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(goal.text).font(.strong(16))
+                                Text(goal.weekly).font(.body(14)).foregroundStyle(Color.muted)
+                            }
+                            Spacer(minLength: 0)
+                            Button { store.draft.others.removeAll { $0 == goal } } label: {
+                                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.muted)
+                                    .frame(width: 44, height: 44).contentShape(.rect)
+                            }
+                            .accessibilityLabel("Remove \(goal.text)")
+                        }
+                        .padding(.leading, 16).padding(.vertical, 8).background(Color.mist, in: .rect(cornerRadius: 14))
+                    }
+                }
+            }
         } buttons: {
             Button("Continue") { store.draft.step = store.signedIn ? .sending : store.draft.invite == nil ? .group : .join }
                 .buttonStyle(MainButton()).disabled(!store.draft.written)
+            if store.draft.goals.count < Draft.most {
+                Button("Add another resolution") { store.draft.addAnother() }.buttonStyle(TextLink()).disabled(!store.draft.written)
+            }
         }
     }
 }
@@ -238,6 +267,7 @@ private struct GroupPage: View {
                     }
                     .accessibilityLabel("First check in, \(Day.long(store.draft.first))")
                 }
+                Agreement()
             }
         } buttons: {
             Button("Start the group") { Task { await store.enter() } }
@@ -245,6 +275,15 @@ private struct GroupPage: View {
             Button("I have an invite") { store.draft.step = .link }.buttonStyle(TextLink()).disabled(store.busy)
         }
     }
+}
+
+private struct Agreement: View {
+    var body: some View {
+        Text("By continuing, you agree to the [group rules](\(address("/rules"))) and [privacy policy](\(address("/privacy"))).")
+            .font(.body(14)).foregroundStyle(Color.muted).tint(.leaf)
+    }
+
+    private func address(_ path: String) -> String { URL(string: path, relativeTo: API.base)?.absoluteString ?? "" }
 }
 
 private struct JoinPage: View {
@@ -261,6 +300,7 @@ private struct JoinPage: View {
                 }
                 .padding(.leading, -3)
                 Field(label: "Your name", text: $store.draft.name, limit: 24).textContentType(.givenName).submitLabel(.done)
+                Agreement()
             } else if let problem = store.inviteError {
                 Text(problem).foregroundStyle(Color.muted)
                 Button("Try again") { Task { await store.lookUpInvite() } }.buttonStyle(TextLink())

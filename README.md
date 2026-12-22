@@ -22,5 +22,18 @@ Run the server tests with `.venv/bin/pytest`. They also run on Postgres if you s
 ## Before it goes on real phones
 
 1. Host `server/` (it has a Dockerfile) with a Postgres database, and set `DATABASE_URL`.
-2. Put the server's `https://` address in the Release `API_BASE_URL` build setting. It is a placeholder now.
-3. Choose your team and bundle identifier under Signing & Capabilities.
+2. Set `CONTACT_EMAIL` on the server. The privacy policy and group rules (`/privacy`, `/rules`) show it. Read both pages before publishing them.
+3. Put the server's `https://` address in the Release `API_BASE_URL` build setting. It is a placeholder now.
+4. Choose your team for both targets, `SundayPact` and `SundayPactWidgets`, under Signing & Capabilities. They share the App Group `group.app.sundaypact.ios`. If you change the bundle identifier, change the group in both `.entitlements` files and in `WidgetSnapshot.swift`.
+
+## Reports
+
+People can report someone from the three dots next to a name. Reports go only to you, the app's owner. In `server/`, with `DATABASE_URL` set as on the host:
+
+```bash
+.venv/bin/python reports.py            # list open reports
+.venv/bin/python reports.py done 3     # close one
+.venv/bin/python reports.py remove 3   # remove the person and erase their words
+```
+
+Nothing alerts you to a new report yet, so check often. Reports are deleted after about 90 days.

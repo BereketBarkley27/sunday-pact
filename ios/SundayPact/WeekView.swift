@@ -3,6 +3,7 @@ import SwiftUI
 struct WeekView: View {
     let state: PactState
     let openBuddy: () -> Void
+    @Binding var covered: Bool  // the check-in sheet is up, or still sliding away
     @Environment(Store.self) private var store
     @State private var checkingIn = false
 
@@ -16,9 +17,13 @@ struct WeekView: View {
                 }
                 hero
                 if state.streak.contains(where: \.bloom) { streak }
+                if !state.boosts.from.isEmpty {
+                    card(title: "\(state.boosts.from.formatted()) \(state.boosts.from.count == 1 ? "is" : "are") rooting for you", text: "Go grow a leaf this week.")
+                }
+                if state.boosts.open && state.members.count > 1 { EncourageRow(state: state) }
                 if let round = state.round {
                     if round.isIn && !round.posted {
-                        Button("Post my week") { checkingIn = true }.buttonStyle(MainButton())
+                        Button("Post my week") { covered = true; checkingIn = true }.buttonStyle(MainButton())
                     }
                     if let watcher = round.watcher, let nudge = watcher.nudge, !round.posted {
                         card(title: "\(watcher.name) is checking in", text: nudge)
@@ -30,7 +35,8 @@ struct WeekView: View {
                     VStack(spacing: 0) {
                         ForEach(ordered(round)) { person in
                             Divider().overlay(Color.line)
-                            FeedRow(person: person, index: index(of: person.id), canDare: canDare(person))
+                            FeedRow(person: person, member: person.mine ? nil : state.members.first { $0.id == person.id },
+                                    index: index(of: person.id), canDare: canDare(person))
                         }
                     }
                 } else {
@@ -43,7 +49,7 @@ struct WeekView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Color.white)
         .sensoryFeedback(.success, trigger: state.round?.bloomed == true) { _, bloomed in bloomed }
-        .fullScreenCover(isPresented: $checkingIn) {
+        .fullScreenCover(isPresented: $checkingIn, onDismiss: { covered = false }) {
             if let mine = state.round?.mine { CheckInView(promises: mine.promises, others: state.members.count > 1) }
         }
     }
@@ -52,7 +58,8 @@ struct WeekView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TreeView(leaves: leaves, bloomed: state.round?.bloomed ?? false).padding(.bottom, 8)
+            TreeView(leaves: leaves, bloomed: state.round?.bloomed ?? false, paused: covered,
+                     bloomID: state.round.map { "\(state.me.id) \($0.sunday)" }).padding(.bottom, 8)
             Text(headline).font(.title(26))
             Text(detail).font(.body(15)).foregroundStyle(Color.pale)
         }
@@ -171,6 +178,7 @@ struct WeekView: View {
 private struct FeedRow: View {
     enum Writing: Equatable { case reply, dare }
     let person: Person
+    let member: Member?  // nil for me, and for people who left
     let index: Int
     let canDare: Bool
     @Environment(Store.self) private var store
@@ -185,6 +193,7 @@ private struct FeedRow: View {
                     Text(person.mine ? "You" : person.name).font(.strong(16))
                     Spacer()
                     Text(status).font(.strong(14)).foregroundStyle(person.posted ? Color.leaf : .muted)
+                    if let member, person.open { PersonMenu(member: member).frame(height: 24).padding(.trailing, -12) }
                 }
                 .frame(minHeight: person.open ? 24 : 40)  // a closed row lines up with the middle of the avatar
                 if person.open { opened }
@@ -216,6 +225,21 @@ private struct FeedRow: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(Color(hex: 0xF1F6F3), in: .rect(cornerRadius: 14))
         }
+        if member?.blocked == true {
+            Text("Blocked. You won’t see each other’s words.").font(.body(14)).foregroundStyle(Color.muted)
+        } else {
+            actions
+        }
+        if let writing {
+            VStack(alignment: .leading, spacing: 8) {
+                Field(label: writing == .dare ? "I dare \(person.name) to" : "Your reply", text: $text, limit: writing == .dare ? 120 : 200, lines: 2)
+                Button(writing == .dare ? "Send dare" : "Send reply") { send(writing) }
+                    .buttonStyle(ChoiceButton(picked: true)).disabled(text.trimmed.isEmpty || store.busy)
+            }
+        }
+    }
+
+    private var actions: some View {
         HStack(spacing: 20) {
             if person.mine {
                 if let cheers = person.cheers, !cheers.isEmpty {
@@ -231,13 +255,6 @@ private struct FeedRow: View {
             }
             Button("Reply") { start(.reply) }.buttonStyle(TextLink(color: .muted))
             if canDare { Button("Dare") { start(.dare) }.buttonStyle(TextLink(color: .muted)) }
-        }
-        if let writing {
-            VStack(alignment: .leading, spacing: 8) {
-                Field(label: writing == .dare ? "I dare \(person.name) to" : "Your reply", text: $text, limit: writing == .dare ? 120 : 200, lines: 2)
-                Button(writing == .dare ? "Send dare" : "Send reply") { send(writing) }
-                    .buttonStyle(ChoiceButton(picked: true)).disabled(text.trimmed.isEmpty || store.busy)
-            }
         }
     }
 
@@ -258,6 +275,47 @@ private struct FeedRow: View {
                 : await store.change("POST", "/api/reply", ["post": person.post, "text": text.trimmed])
             if sent { writing = nil }
         }
+    }
+}
+
+/// Friends to root for between Sundays. One tap sends it.
+private struct EncourageRow: View {
+    let state: PactState
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Root for a friend").font(.title(19))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 18) {
+                    ForEach(Array(state.members.enumerated()), id: \.element.id) { i, member in
+                        if member.id != state.me.id && !member.blocked { friend(member, index: i) }
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    private func friend(_ member: Member, index: Int) -> some View {
+        let sent = state.boosts.sent.contains(member.id)
+        return Button { Task { await store.change("POST", "/api/boost", ["to": member.id]) } } label: {
+            VStack(spacing: 6) {
+                Avatar(name: member.name, index: index, size: 52)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: sent ? "heart.fill" : "heart").font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(sent ? Color.white : .leaf).frame(width: 24, height: 24)
+                            .background(sent ? Color.leaf : .mist, in: .circle)
+                            .padding(2).background(.white, in: .circle).offset(x: 5, y: 5)
+                            .symbolEffect(.bounce, value: sent)
+                    }
+                Text(sent ? "Sent" : member.name).font(.strong(13)).foregroundStyle(sent ? Color.leaf : .ink).lineLimit(1)
+            }
+            .frame(minWidth: 60).contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(sent || store.busy)
+        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+        .accessibilityLabel(sent ? "You rooted for \(member.name)" : "Root for \(member.name)")
     }
 }
 

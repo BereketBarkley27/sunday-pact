@@ -11,6 +11,7 @@ struct PactState: Decodable {
     let dares: [Dare]
     let badges: Badges
     let streak: [Sunday]
+    let boosts: Boosts
 }
 
 struct Me: Decodable {
@@ -30,6 +31,7 @@ struct Member: Decodable, Identifiable {
     let id: Int
     let name: String
     let goals: Int
+    let blocked: Bool  // by me; people aren't told when someone blocks them
 }
 
 struct Goal: Decodable, Identifiable {
@@ -101,6 +103,14 @@ struct Watcher: Decodable {
 struct Buddy: Decodable {
     let id: Int
     let nudge: String?
+    let streak: Int  // times in a row the two of you both posted as buddies
+}
+
+/// One tap of encouragement between Sundays.
+struct Boosts: Decodable {
+    let open: Bool
+    let sent: [Int]
+    let from: [String]
 }
 
 struct Dare: Decodable, Identifiable {

@@ -33,6 +33,7 @@ final class Store {
         do {
             let fresh: PactState = try await api.get("/api/state")
             state = fresh
+            WidgetSnapshot.publish(fresh)
             loadFailed = false
         } catch let error as APIError where error.status == 401 {
             signOut()
@@ -59,7 +60,7 @@ final class Store {
         }
     }
 
-    /// Starts a group, or joins the one from the invite, then sends the first resolution.
+    /// Starts a group, or joins the one from the invite, then sends the resolutions.
     func enter() async {
         guard !busy, !signedIn else { return }
         busy = true
@@ -85,19 +86,26 @@ final class Store {
         busy = false
     }
 
-    /// Sends the first resolution. The words stay on the phone until the server has them, and are never sent twice.
+    /// Sends the resolutions. The words stay on the phone until the server has them, and are never sent twice.
     func deliver() async {
         guard signedIn, !busy, draft.written else { return }
         busy = true
         deliveryError = nil
         defer { busy = false }
-        let words = draft.resolution.trimmed
         do {
             var fresh: PactState = try await api.get("/api/state")
-            if !fresh.goals.contains(where: { $0.text == words }) && fresh.goals.count < 3 {
-                try await api.send("POST", "/api/goals", ["text": words, "weekly": draft.weekly.trimmed])
-                fresh = try await api.get("/api/state")
+            var room = Draft.most - fresh.goals.count
+            for (i, goal) in draft.goals.enumerated() where room > 0 && !fresh.goals.contains(where: { $0.text == goal.text }) {
+                do {
+                    try await api.send("POST", "/api/goals", ["text": goal.text, "weekly": goal.weekly])
+                } catch let error as APIError where error.status == 422 && i < draft.others.count {
+                    draft.others[i] = Draft.Goal(text: draft.resolution.trimmed, weekly: draft.weekly.trimmed)
+                    (draft.resolution, draft.weekly) = (goal.text, goal.weekly)  // the one to change comes up first
+                    throw error
+                }
+                room -= 1
             }
+            fresh = try await api.get("/api/state")
             state = fresh
             var next = Draft()
             next.step = canInvite ? .share : .remind
@@ -174,10 +182,12 @@ final class Store {
         finishedSetup = false
         deliveryError = nil
         var fresh = Draft()  // a resolution that never arrived is worth keeping
+        fresh.others = draft.others
         fresh.resolution = draft.resolution
         fresh.weekly = draft.weekly
         fresh.suggested = draft.suggested
         draft = fresh
+        WidgetSnapshot.publish(nil)
         Reminder.turnOff()
     }
 

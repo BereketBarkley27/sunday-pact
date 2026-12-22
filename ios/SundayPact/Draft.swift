@@ -5,7 +5,11 @@ import Security
 struct Draft: Codable, Equatable {
     enum Step: String, Codable { case welcome, link, resolution, promise, group, join, sending, share, remind }
 
+    struct Goal: Codable, Equatable { var text, weekly: String }
+
+    static let most = 3  // the same as MAX_GOALS in server/app.py
     var step = Step.welcome
+    var others: [Goal] = []  // finished ones; `resolution` and `weekly` are the one being written
     var resolution = ""
     var weekly = ""
     var suggested = ""  // the last promise we suggested, so we only replace our own words
@@ -17,6 +21,21 @@ struct Draft: Codable, Equatable {
     var key = Draft.newKey()  // becomes the sign-in token, so a retry can't create a second account
 
     var written: Bool { !resolution.trimmed.isEmpty && !weekly.trimmed.isEmpty }
+
+    var goals: [Goal] { others + [Goal(text: resolution.trimmed, weekly: weekly.trimmed)] }
+    var repeats: Bool { others.contains { $0.text.lowercased() == resolution.trimmed.lowercased() } }
+
+    /// Puts the current resolution with the finished ones and starts a new one.
+    mutating func addAnother() {
+        others = goals
+        (resolution, weekly, suggested, step) = ("", "", "", .resolution)
+    }
+
+    /// Goes back to the last finished one, without the one being written.
+    mutating func skipThis() {
+        guard let last = others.popLast() else { return }
+        (resolution, weekly, suggested, step) = (last.text, last.weekly, "", .promise)
+    }
 
     mutating func suggest() {
         let idea = Draft.suggestion(for: resolution)
