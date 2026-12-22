@@ -26,11 +26,11 @@ def call(token, method, path, body=None):
     return r.json()
 
 
-def crew(people, first="2027-01-03"):
+def crew(people, first="2027-01-03", tz="America/New_York"):
     tokens, code = {}, None
     for name, goals in people.items():
         path, body = ("/api/join", {"code": code, "name": name}) if code else ("/api/groups", {
-            "name": name, "group": "The Sunday crew", "stake": "Post a karaoke video", "first_sunday": first, "tz": "America/New_York"})
+            "name": name, "group": "The Sunday crew", "stake": "Post a karaoke video", "first_sunday": first, "tz": tz})
         tokens[name] = call("", "POST", path, body)["token"]
         code = code or call(tokens[name], "GET", "/api/state")["group"]["invite"].split("/")[-1]
         for g in goals:
@@ -50,7 +50,25 @@ PEOPLE = {
 }
 
 
+def midweek():
+    """Four Sundays in, on the Monday after: it is already Monday in Auckland when the other stages are on Sunday evening."""
+    clock[0] = datetime(2026, 12, 8, 17, tzinfo=timezone.utc)
+    t = crew(PEOPLE, "2026-12-13", "Pacific/Auckland")
+    for day in (datetime(2026, 12, 13, 5), datetime(2026, 12, 20, 5), datetime(2026, 12, 27, 5), datetime(2027, 1, 3, 5)):
+        clock[0] = day.replace(tzinfo=timezone.utc)
+        for name, goals in PEOPLE.items():
+            post(t[name], "", *[i == 0 or name != "Priya" for i in range(len(goals))])
+    clock[0] = datetime(2027, 1, 3, 23, tzinfo=timezone.utc)
+    ids = {m["name"]: m["id"] for m in call(t["Sam"], "GET", "/api/state")["members"]}
+    for friend in ("Maya", "Theo"):
+        call(t[friend], "POST", "/api/boost", {"to": ids["Sam"]})
+    call(t["Sam"], "POST", "/api/boost", {"to": ids["Jo"]})
+    return t["Sam"]
+
+
 def stage(level):
+    if level == "midweek":
+        return midweek()
     clock[0] = datetime(2026, 12, 29, 17, tzinfo=timezone.utc)
     t = crew(PEOPLE, "2027-01-10" if level == "before" else "2027-01-03")
     if level == "before":
@@ -73,7 +91,7 @@ def stage(level):
 
 
 if __name__ == "__main__":
-    tokens = {level: stage(level) for level in ("before", "sunday", "posted", "bloom")}
+    tokens = {level: stage(level) for level in ("before", "sunday", "posted", "bloom", "midweek")}
     if len(sys.argv) > 1:
         Path(sys.argv[1]).write_text(json.dumps(tokens))
     print("Sign in from Xcode with the launch arguments: -debugToken <token> -finishedSetup YES")

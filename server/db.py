@@ -56,6 +56,12 @@ dares = Table(
     Column("from_id", Integer, nullable=False), Column("to_id", Integer, nullable=False),
     Column("text", String(120), nullable=False), Column("status", String(10), nullable=False, default="open"))
 
+# One tap of encouragement between Sundays. `sunday` is the check-in it was sent ahead of.
+boosts = Table(
+    "boosts", meta, Column("id", Integer, primary_key=True), ref("group_id.groups"),
+    Column("sunday", Date, nullable=False), Column("from_id", Integer, nullable=False), Column("to_id", Integer, nullable=False),
+    UniqueConstraint("sunday", "from_id", "to_id"))
+
 
 def connect(url):
     if url.startswith(("postgres://", "postgresql://")):  # hosts hand out both spellings

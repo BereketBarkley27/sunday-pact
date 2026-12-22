@@ -16,7 +16,7 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 
-from db import cheers, connect, dares, entries, goals, groups, members, posts, replies, rounds
+from db import boosts, cheers, connect, dares, entries, goals, groups, members, posts, replies, rounds
 
 STATIC = Path(__file__).parent / "static"
 MAX_MEMBERS, MAX_GOALS, TARGET_SHARE = 10, 3, 0.6
@@ -98,6 +98,10 @@ class Nudge(BaseModel):
 class NewDare(BaseModel):
     to: int
     text: text(120)
+
+
+class Boost(BaseModel):
+    to: int
 
 
 class DareAnswer(BaseModel):
@@ -273,6 +277,11 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
                       for d in c.execute(select(dares).where(dares.c.group_id == g.id, dares.c.status.in_(["open", "accepted"]),
                                                              (dares.c.to_id == me.id) | (dares.c.from_id == me.id)).order_by(dares.c.id))],
         }
+        midweek = not r or r.sunday != day
+        week = ahead if midweek else r.sunday  # on Sunday, the encouragement sent before it still shows
+        sent = c.execute(select(boosts).where(boosts.c.group_id == g.id, boosts.c.sunday == week).order_by(boosts.c.id)).all()
+        out["boosts"] = {"open": midweek, "sent": [b.to_id for b in sent if b.from_id == me.id],
+                         "from": [everyone[b.from_id] for b in sent if b.to_id == me.id]}
         history, unlocked = scores(c, g, me, r)
         out["badges"] = badges(c, me)
         out["streak"] = history
@@ -335,8 +344,23 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
             "posted": bool(mine and mine.posted_at), "total": total, "target": target(total),
             "kept": sum(q["kept"] is True for x in people for q in x["promises"]) if unlocked else None,
             "people": people, "watcher": watcher,
-            "buddy": {"id": mine.buddy_id, "nudge": mine.nudge} if mine and mine.buddy_id else None,
+            "buddy": {"id": mine.buddy_id, "nudge": mine.nudge, "streak": pair_streak(c, me.id, mine.buddy_id, r)} if mine and mine.buddy_id else None,
         }
+
+    def pair_streak(c, a, b, r):
+        """How many times in a row these two both posted when they were buddies, whichever of them was checking on the other."""
+        one, two = posts.alias(), posts.alias()
+        rows = c.execute(select(rounds.c.id, one.c.posted_at, two.c.posted_at).select_from(rounds)
+                         .join(one, and_(one.c.round_id == rounds.c.id, one.c.member_id == a))
+                         .join(two, and_(two.c.round_id == rounds.c.id, two.c.member_id == b))
+                         .where((one.c.buddy_id == b) | (two.c.buddy_id == a)).order_by(rounds.c.sunday.desc())).all()
+        run = 0
+        for rid, mine, theirs in rows:
+            if mine and theirs:
+                run += 1
+            elif rid != r.id:  # this week is still open
+                break
+        return run
 
     def badges(c, me):
         mine = c.execute(select(posts, rounds.c.sunday).join(rounds, rounds.c.id == posts.c.round_id)
@@ -409,6 +433,22 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
         c.execute(posts.update().where(posts.c.id == p.id).values(nudge=body.text, nudged_at=stamp()))
         return {"ok": True}
 
+    @app.post("/api/boost")
+    def boost(body: Boost, me=Me, c=Conn):
+        g = group_of(c, me)
+        if body.to == me.id or body.to not in [m.id for m in crew(c, g.id)]:
+            raise HTTPException(404, "Pick a friend in your group")
+        r = current_round(c, g)
+        if r and r.sunday == today(g.tz):
+            raise HTTPException(409, "It's Sunday. Cheer their update instead.")
+        try:
+            with c.begin_nested():
+                c.execute(boosts.insert().values(group_id=g.id, from_id=me.id, to_id=body.to,
+                                                 sunday=r.sunday + timedelta(days=7) if r else g.first_sunday))
+        except IntegrityError:
+            pass  # already sent this week
+        return {"ok": True}
+
     @app.post("/api/cheer")
     def cheer(body: Cheer, me=Me, c=Conn):
         p = visible_post(c, me, body.post)
@@ -457,6 +497,7 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
         c.execute(posts.update().where(posts.c.member_id == member_id).values(note="", nudge=None))
         c.execute(replies.delete().where(replies.c.member_id == member_id))
         c.execute(cheers.delete().where(cheers.c.member_id == member_id))
+        c.execute(boosts.delete().where((boosts.c.from_id == member_id) | (boosts.c.to_id == member_id)))
         c.execute(dares.update().where(dares.c.from_id == member_id).values(text=""))
 
     @app.delete("/api/members/{member_id}")

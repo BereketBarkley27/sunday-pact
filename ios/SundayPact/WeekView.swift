@@ -16,6 +16,10 @@ struct WeekView: View {
                 }
                 hero
                 if state.streak.contains(where: \.bloom) { streak }
+                if !state.boosts.from.isEmpty {
+                    card(title: "\(state.boosts.from.formatted()) \(state.boosts.from.count == 1 ? "is" : "are") rooting for you", text: "Go grow a leaf this week.")
+                }
+                if state.boosts.open && state.members.count > 1 { EncourageRow(state: state) }
                 if let round = state.round {
                     if round.isIn && !round.posted {
                         Button("Post my week") { checkingIn = true }.buttonStyle(MainButton())
@@ -258,6 +262,47 @@ private struct FeedRow: View {
                 : await store.change("POST", "/api/reply", ["post": person.post, "text": text.trimmed])
             if sent { writing = nil }
         }
+    }
+}
+
+/// Friends to root for between Sundays. One tap sends it.
+private struct EncourageRow: View {
+    let state: PactState
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Root for a friend").font(.title(19))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 18) {
+                    ForEach(Array(state.members.enumerated()), id: \.element.id) { i, member in
+                        if member.id != state.me.id { friend(member, index: i) }
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    private func friend(_ member: Member, index: Int) -> some View {
+        let sent = state.boosts.sent.contains(member.id)
+        return Button { Task { await store.change("POST", "/api/boost", ["to": member.id]) } } label: {
+            VStack(spacing: 6) {
+                Avatar(name: member.name, index: index, size: 52)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: sent ? "heart.fill" : "heart").font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(sent ? Color.white : .leaf).frame(width: 24, height: 24)
+                            .background(sent ? Color.leaf : .mist, in: .circle)
+                            .padding(2).background(.white, in: .circle).offset(x: 5, y: 5)
+                            .symbolEffect(.bounce, value: sent)
+                    }
+                Text(sent ? "Sent" : member.name).font(.strong(13)).foregroundStyle(sent ? Color.leaf : .ink).lineLimit(1)
+            }
+            .frame(minWidth: 60).contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(sent || store.busy)
+        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+        .accessibilityLabel(sent ? "You rooted for \(member.name)" : "Root for \(member.name)")
     }
 }
 

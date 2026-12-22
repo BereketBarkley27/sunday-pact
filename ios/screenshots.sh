@@ -39,4 +39,6 @@ shoot 4-posted posted week
 shoot 5-buddy posted buddy
 shoot 6-bloom bloom week
 shoot 7-me bloom me
+shoot 8-midweek midweek week
+shoot 9-streak midweek buddy
 rm shots/0-warmup.png
