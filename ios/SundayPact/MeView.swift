@@ -4,6 +4,7 @@ struct MeView: View {
     let state: PactState
     @Environment(Store.self) private var store
     @State private var reminding = false
+    @State private var remindAt = Reminder.time
     @State private var denied = false
     @State private var leaving = false
     @State private var removing: Member?
@@ -87,7 +88,14 @@ struct MeView: View {
     private var group: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(state.group.name).font(.title(22))
-            Toggle("Remind me Sundays at 7 pm", isOn: Binding(get: { reminding }, set: setReminder)).tint(.leaf)
+            Toggle(reminding ? "Remind me on Sundays" : "Remind me Sundays at \(remindAt.formatted(date: .omitted, time: .shortened))", isOn: Binding(get: { reminding }, set: setReminder)).tint(.leaf)
+            if reminding {
+                DatePicker("Reminder time", selection: $remindAt, displayedComponents: .hourAndMinute)
+                    .onChange(of: remindAt) { _, new in
+                        Reminder.time = new
+                        setReminder(true)
+                    }
+            }
             ForEach(state.members) { member in
                 Divider().overlay(Color.line)
                 HStack(spacing: 12) {

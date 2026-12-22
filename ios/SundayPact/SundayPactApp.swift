@@ -22,14 +22,10 @@ struct RootView: View {
     var body: some View {
         @Bindable var store = store
         Group {
-            if !store.signedIn {
-                WelcomeView()
+            if !store.signedIn || !store.finishedSetup {
+                OnboardingView()
             } else if let state = store.state {
-                if !store.finishedSetup {
-                    SetupView(state: state)
-                } else {
-                    MainView(state: state)
-                }
+                MainView(state: state)
             } else {
                 LoadingView()
             }

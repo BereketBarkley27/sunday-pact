@@ -46,7 +46,12 @@ def text(n, least=1):
     return Annotated[str, StringConstraints(strip_whitespace=True, min_length=least, max_length=n)]
 
 
-class NewGroup(BaseModel):
+class Newcomer(BaseModel):
+    # The phone makes its own sign-in token, so asking again after a lost answer never creates a second account.
+    key: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43,64}$")] | None = None
+
+
+class NewGroup(Newcomer):
     name: text(24)
     group: text(40)
     stake: text(100, 0) = ""
@@ -54,13 +59,14 @@ class NewGroup(BaseModel):
     tz: text(64)
 
 
-class Join(BaseModel):
+class Join(Newcomer):
     code: text(32)
     name: text(24)
 
 
 class NewGoal(BaseModel):
     text: text(80)
+    weekly: text(80) | None = None  # left out, the server suggests one
 
 
 class GoalEdit(BaseModel):
@@ -142,8 +148,11 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
 
     Conn, Me = Depends(conn), Depends(signed_in)
 
-    def add_member(c, group_id, name):
-        token = secrets.token_urlsafe(32)
+    def already_in(c, key):
+        return key and c.execute(select(members).where(members.c.token_hash == hashed(key))).first()
+
+    def add_member(c, group_id, name, key):
+        token = key or secrets.token_urlsafe(32)
         mid = c.execute(members.insert().values(group_id=group_id, name=name, token_hash=hashed(token),
                                                 joined_at=stamp())).inserted_primary_key[0]
         return mid, token
@@ -215,6 +224,8 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
 
     @app.post("/api/groups")
     def create_group(body: NewGroup, c=Conn):
+        if already_in(c, body.key):
+            return {"token": body.key}
         try:
             day = today(body.tz)
             first = datetime.strptime(body.first_sunday, "%Y-%m-%d").date()
@@ -224,7 +235,7 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
             raise HTTPException(422, "The first check-in must be an upcoming Sunday")
         gid = c.execute(groups.insert().values(name=body.group, stake=body.stake, tz=body.tz, first_sunday=first,
                                                code=secrets.token_urlsafe(12))).inserted_primary_key[0]
-        mid, token = add_member(c, gid, body.name)
+        mid, token = add_member(c, gid, body.name, body.key)
         c.execute(groups.update().where(groups.c.id == gid).values(creator_id=mid))
         return {"token": token}
 
@@ -240,12 +251,17 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
         g = c.execute(select(groups).where(groups.c.code == body.code).with_for_update()).first()
         if not g:
             raise HTTPException(404, "This invite link doesn't work")
+        before = already_in(c, body.key)
+        if before:
+            if before.group_id != g.id:
+                raise HTTPException(409, "You are already in another group")
+            return {"token": body.key}
         there = crew(c, g.id)
         if len(there) >= MAX_MEMBERS:
             raise HTTPException(409, "This group is full")
         if body.name.lower() in [m.name.lower() for m in there]:
             raise HTTPException(409, "Someone in the group already uses that name")
-        _, token = add_member(c, g.id, body.name)
+        _, token = add_member(c, g.id, body.name, body.key)
         return {"token": token}
 
     # Everything the app shows
@@ -361,7 +377,7 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
             raise HTTPException(409, "Three resolutions is the limit. Remove one first.")
         shape = shape_of(body.text)
         return {"id": c.execute(goals.insert().values(
-            member_id=me.id, text=body.text, shape=shape, weekly=SHAPES[shape][0],
+            member_id=me.id, text=body.text, shape=shape, weekly=body.weekly or SHAPES[shape][0],
             created_on=today(group_of(c, me).tz))).inserted_primary_key[0]}
 
     @app.patch("/api/goals/{goal_id}")

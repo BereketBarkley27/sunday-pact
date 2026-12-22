@@ -6,7 +6,10 @@ final class Store {
     private(set) var state: PactState?
     private(set) var loadFailed = false
     private(set) var busy = false
-    var invite: String?  // the code from an invite link
+    var draft = Draft.load() { didSet { draft.save() } }
+    private(set) var found: Invite?  // who sent the invite in the draft
+    private(set) var inviteError: String?
+    private(set) var deliveryError: String?
     var showsError = false
     private(set) var errorText = ""
     var finishedSetup = UserDefaults.standard.bool(forKey: "finishedSetup") {
@@ -22,6 +25,7 @@ final class Store {
     }
 
     var signedIn: Bool { api.token != nil }
+    var canInvite: Bool { state.map { $0.me.creator && !$0.group.full } ?? false }
     var inviteURL: URL? { state.flatMap { URL(string: $0.group.invite, relativeTo: API.base)?.absoluteURL } }
 
     func load() async {
@@ -55,39 +59,102 @@ final class Store {
         }
     }
 
-    /// Starts or joins a group.
-    func enter(_ path: String, _ body: [String: Any]) async {
-        guard !busy else { return }
+    /// Starts a group, or joins the one from the invite, then sends the first resolution.
+    func enter() async {
+        guard !busy, !signedIn else { return }
         busy = true
-        defer { busy = false }
         do {
             struct Entered: Decodable { let token: String }
-            let token = try JSONDecoder().decode(Entered.self, from: try await api.send("POST", path, body)).token
+            var body: [String: Any] = ["name": draft.name.trimmed, "key": draft.key]
+            if let code = draft.invite {
+                body["code"] = code
+            } else {
+                body.merge(["group": draft.group.trimmed, "stake": draft.stake.trimmed, "first_sunday": draft.first,
+                            "tz": TimeZone.current.identifier]) { $1 }
+            }
+            let answer = try await api.send("POST", draft.invite == nil ? "/api/groups" : "/api/join", body)
+            let token = try JSONDecoder().decode(Entered.self, from: answer).token
             Keychain.write(token)
             finishedSetup = false
-            invite = nil
             state = nil
+            draft.step = .sending
             api.token = token
         } catch {
             show(error)
         }
+        busy = false
     }
 
-    func lookUp(_ code: String) async -> Invite? {
-        do { return try await api.get("/api/invite/\(code)") } catch { show(error); return nil }
+    /// Sends the first resolution. The words stay on the phone until the server has them, and are never sent twice.
+    func deliver() async {
+        guard signedIn, !busy, draft.written else { return }
+        busy = true
+        deliveryError = nil
+        defer { busy = false }
+        let words = draft.resolution.trimmed
+        do {
+            var fresh: PactState = try await api.get("/api/state")
+            if !fresh.goals.contains(where: { $0.text == words }) && fresh.goals.count < 3 {
+                try await api.send("POST", "/api/goals", ["text": words, "weekly": draft.weekly.trimmed])
+                fresh = try await api.get("/api/state")
+            }
+            state = fresh
+            var next = Draft()
+            next.step = canInvite ? .share : .remind
+            draft = next
+        } catch let error as APIError where error.status == 401 {
+            signOut()
+        } catch {
+            deliveryError = message(for: error)
+        }
     }
 
-    /// Accepts an app link, a web link, or a bare code.
+    func finishSetup() {
+        draft = Draft()
+        finishedSetup = true
+    }
+
+    /// Finds out whose invite this is. A link that doesn't work is forgotten; without a connection it is kept.
+    func lookUpInvite() async {
+        guard let code = draft.invite else { return found = nil }
+        inviteError = nil
+        do {
+            let invite: Invite = try await api.get("/api/invite/\(code)")
+            if draft.invite == code { found = invite }
+        } catch let error as APIError where error.status == 404 {
+            guard draft.invite == code else { return }
+            draft.invite = nil
+            found = nil
+            if draft.step == .join { draft.step = .link }
+            show(error)
+        } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
+        } catch {
+            if draft.invite == code { inviteError = message(for: error) }
+        }
+    }
+
+    /// Accepts an app link, a web link, or a bare code. Anything already written stays.
     func open(link: String) {
         let code = link.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "/").last ?? ""
         guard !code.isEmpty, code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else {
             return fail("That doesn’t look like an invite link.")
         }
-        if signedIn {
-            fail("You’re already in a group. Leave it from the Me tab before joining another.")
-        } else {
-            invite = code
+        guard !signedIn else {
+            return fail("You’re already in a group. Leave it from the Me tab before joining another.")
         }
+        if draft.invite != code { found = nil }
+        draft.invite = code
+        switch draft.step {
+        case .resolution, .promise: break
+        default: draft.step = draft.written ? .join : .resolution
+        }
+    }
+
+    func startOwnGroup() {
+        draft.invite = nil
+        found = nil
+        draft.step = .group
     }
 
     func leave() async {
@@ -105,11 +172,21 @@ final class Store {
         api.token = nil
         state = nil
         finishedSetup = false
+        deliveryError = nil
+        var fresh = Draft()  // a resolution that never arrived is worth keeping
+        fresh.resolution = draft.resolution
+        fresh.weekly = draft.weekly
+        fresh.suggested = draft.suggested
+        draft = fresh
         Reminder.turnOff()
     }
 
     private func show(_ error: Error) {
-        fail(error is APIError ? error.localizedDescription : "Check your connection and try again.")
+        fail(message(for: error))
+    }
+
+    private func message(for error: Error) -> String {
+        error is APIError ? error.localizedDescription : "Check your connection and try again."
     }
 
     private func fail(_ message: String) {

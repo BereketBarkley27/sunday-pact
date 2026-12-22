@@ -143,6 +143,12 @@ enum Day {
         return formatter("EEEE, MMMM d").string(from: date)
     }
 
+    static var today: String {
+        let f = formatter("yyyy-MM-dd")
+        f.timeZone = .current
+        return f.string(from: .now)
+    }
+
     /// The next few Sundays someone can start on. In December, the first one offered is in January.
     static func upcomingSundays(from now: Date = .now, count: Int = 4) -> [String] {
         var calendar = Calendar(identifier: .gregorian)

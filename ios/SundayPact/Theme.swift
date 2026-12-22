@@ -24,15 +24,14 @@ extension Font {
 }
 
 struct MainButton: ButtonStyle {
-    var onDark = false
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.strong(17))
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(onDark ? Color.white : Color.leaf, in: .rect(cornerRadius: 14))
-            .foregroundStyle(onDark ? Color.deep : Color.white)
+            .background(Color.leaf, in: .rect(cornerRadius: 14))
+            .foregroundStyle(Color.white)
             .opacity(enabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
@@ -70,11 +69,10 @@ struct Field: View {
     @Binding var text: String
     var limit = 80
     var lines = 1
-    var onDark = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.strong(14)).foregroundStyle(onDark ? Color.pale : .muted).accessibilityHidden(true)
+            Text(label).font(.strong(14)).foregroundStyle(Color.muted).accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color(hex: 0x6C7D73)), axis: lines > 1 ? .vertical : .horizontal)
                 .lineLimit(lines, reservesSpace: lines > 1)
                 .font(.body(16))

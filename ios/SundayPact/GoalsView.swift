@@ -1,29 +1,5 @@
 import SwiftUI
 
-/// Choosing resolutions right after joining.
-struct SetupView: View {
-    let state: PactState
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Your resolutions").font(.title(30))
-                Text("Bring up to three. Anything counts.").foregroundStyle(Color.muted)
-                GoalList(state: state)
-            }
-            .padding(20)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Color.white)
-        .safeAreaInset(edge: .bottom) {
-            Button("Make the pact") { store.finishedSetup = true }
-                .buttonStyle(MainButton()).disabled(state.goals.isEmpty)
-                .padding(20).background(.white)
-        }
-    }
-}
-
 struct GoalList: View {
     let state: PactState
     @Environment(Store.self) private var store

@@ -64,6 +64,32 @@ def test_before_first_sunday(world):
     assert s["goals"][0]["shape"] == "habit" and s["goals"][1]["shape"] == "project"
 
 
+def test_a_goal_can_bring_its_own_promise(world):
+    a = world.group("Ana", goals=())[0]
+    assert a.post("/api/goals", json=dict(text="Read more", weekly="  Ten pages  ")).status_code == 200
+    assert a.post("/api/goals", json=dict(text="Read more", weekly=" ")).status_code == 422
+    assert a.post("/api/goals", json=dict(text="Read more", weekly="x" * 81)).status_code == 422
+    assert a.post("/api/goals", json=dict(text="Run every week")).status_code == 200
+    assert [g["weekly"] for g in state(a)["goals"]] == ["Ten pages", "Do it 3 times"]
+
+
+def test_asking_again_never_makes_a_second_account(world):
+    key, other = "a" * 43, "b" * 43
+    new = dict(name="Ana", group="Us", first_sunday="2027-01-03", tz="America/New_York")
+    a = world.enter("/api/groups", **new, key=key)
+    assert a.headers["Authorization"] == "Bearer " + key
+    again = world.enter("/api/groups", **new, key=key)
+    code = state(a)["group"]["invite"].split("/")[-1]
+    assert state(again)["me"]["id"] == state(a)["me"]["id"]
+    for _ in range(2):
+        world.enter("/api/join", code=code, name="Ben", key=other)
+    assert [m["name"] for m in state(a)["members"]] == ["Ana", "Ben"]
+    x = world.group("Xia")[0]
+    theirs = state(x)["group"]["invite"].split("/")[-1]
+    assert world.client().post("/api/join", json=dict(code=theirs, name="Ana", key=key)).status_code == 409
+    assert world.client().post("/api/join", json=dict(code=code, name="Cy", key="short")).status_code == 422
+
+
 def test_sunday_opens_in_the_groups_time_zone(world):
     a, _ = world.group("Ana", "Ben")
     world.at(2027, 1, 3, 4, 30)  # still Saturday in New York
