@@ -8,23 +8,7 @@ struct MeView: View {
     @State private var leaving = false
     @State private var removing: Member?
 
-    private struct Badge: Identifiable {
-        let name, how, icon: String
-        let earned: Bool
-        var id: String { name }
-    }
-
-    private var badges: [Badge] {
-        let b = state.badges
-        return [
-            Badge(name: "First leaf", how: "Keep a promise", icon: "leaf", earned: b.leaf),
-            Badge(name: "Honest miss", how: "Own up to a miss", icon: "checkmark", earned: b.honest),
-            Badge(name: "Good buddy", how: "Bring a friend back", icon: "bubble.left", earned: b.buddy),
-            Badge(name: "Daredevil", how: "Finish a dare", icon: "bolt", earned: b.dare),
-            Badge(name: "Comeback", how: "Return after a quiet week", icon: "arrow.counterclockwise", earned: b.back),
-            Badge(name: "Steady", how: "Post four Sundays in a row", icon: "calendar", earned: b.steady),
-        ]
-    }
+    private var badges: [Badge] { state.badges.all }
 
     var body: some View {
         ScrollView {
