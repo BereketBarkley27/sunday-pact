@@ -28,7 +28,7 @@ shoot() {  # name, demo stage, tab
   local token; token=$(token_for "$2")
   local args=(); [ -n "$token" ] && args=(-debugToken "$token" -finishedSetup YES -startTab "$3")
   xcrun simctl launch --terminate-running-process "$phone" app.sundaypact.ios ${args[@]+"${args[@]}"} >/dev/null
-  sleep 3
+  sleep 5
   xcrun simctl io "$phone" screenshot "shots/$1.png" >/dev/null
 }
 shoot 0-warmup none week

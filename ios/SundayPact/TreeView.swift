@@ -9,6 +9,7 @@ struct Leaf: Equatable {
 struct TreeView: View {
     let leaves: [Leaf]
     let bloomed: Bool
+    var onWhite = false  // on a white screen instead of the dark green card
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var grown = false
 
@@ -30,21 +31,24 @@ struct TreeView: View {
 
     private var size: CGFloat { leaves.count <= 12 ? 40 : leaves.count <= 20 ? 32 : 26 }
 
+    private var wood: Color { onWhite ? Color(hex: 0x8DBFA5) : .branch }
+    private var fullColor: Color { onWhite ? .leaf : .fresh }
+
     var body: some View {
         GeometryReader { space in
             let scale = space.size.width / Self.canvas.width
             ZStack {
-                branches.stroke(Color.branch, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                trunk.stroke(Color.branch, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                branches.stroke(wood, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                trunk.stroke(wood, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                 ForEach(Array(leaves.count..<max(leaves.count, spots.count)), id: \.self) { i in  // a branch nobody has a promise for ends in a bud
-                    Circle().fill(Color.branch).frame(width: 12, height: 12).position(spots[i])
+                    Circle().fill(wood).frame(width: 12, height: 12).position(spots[i])
                 }
                 ForEach(Array(leaves.enumerated()), id: \.offset) { i, leaf in
                     leafView(leaf, order: i).position(spots[i])
                 }
                 if bloomed {
                     ForEach(Self.flowers.indices, id: \.self) { i in
-                        Flower().scaleEffect(grown ? 1 : 0).position(Self.flowers[i])
+                        Flower(petals: onWhite ? .fresh : .white).scaleEffect(grown ? 1 : 0).position(Self.flowers[i])
                             .animation(calm ? nil : .spring(duration: 0.5, bounce: 0.5).delay(0.6 + Double(i) * 0.07), value: grown)
                     }
                 }
@@ -61,9 +65,10 @@ struct TreeView: View {
     private func leafView(_ leaf: Leaf, order: Int) -> some View {
         let full = leaf.kept && grown
         return ZStack {
-            LeafShape().fill(full ? Color.fresh : .deep)
-            LeafShape().strokeBorder(full ? Color.fresh : Color(hex: 0x4F9A76), lineWidth: 2)
-            Text(leaf.letter).font(.custom("Figtree-SemiBold", fixedSize: 13)).foregroundStyle(full ? Color.deep : .pale)
+            LeafShape().fill(full ? fullColor : onWhite ? .white : .deep)
+            LeafShape().strokeBorder(full ? fullColor : onWhite ? wood : Color(hex: 0x4F9A76), lineWidth: 2)
+            Text(leaf.letter).font(.custom("Figtree-SemiBold", fixedSize: 13))
+                .foregroundStyle(onWhite ? (full ? Color.white : .leaf) : (full ? Color.deep : .pale))
         }
         .frame(width: size, height: size)
         .scaleEffect(full ? 1 : 0.85)
@@ -88,10 +93,12 @@ struct TreeView: View {
 }
 
 private struct Flower: View {
+    let petals: Color
+
     var body: some View {
         ZStack {
             ForEach(0..<5, id: \.self) { i in
-                Circle().fill(.white).frame(width: 10, height: 10).offset(y: -6).rotationEffect(.degrees(Double(i) * 72))
+                Circle().fill(petals).frame(width: 10, height: 10).offset(y: -6).rotationEffect(.degrees(Double(i) * 72))
             }
             Circle().fill(Color.leaf).frame(width: 7, height: 7)
         }
