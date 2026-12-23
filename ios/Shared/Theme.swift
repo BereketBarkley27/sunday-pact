@@ -11,16 +11,19 @@ extension Color {
     }
 
     static let page = Color(0xF8FAF8, 0x131916)
-    static let card = Color(0xEDF3EF, 0x1C2520)
-    static let well = Color(0xE0E9E3, 0x29352E)  // fields and quiet buttons, on a page or a card
-    static let leaf = Color(0x2F7655, 0x79BC98)
+    static let card = Color(0xE7F0EA, 0x1F2A24)
+    static let well = Color(0xD6E3DB, 0x2E3C34)  // fields and quiet buttons, on a page or a card
+    static let leaf = Color(0x27704D, 0x82C6A1)
     static let onLeaf = Color(0xF8FAF8, 0x14251C)
-    static let pale = Color(0xC9DBD0, 0x34473C)
-    static let wood = Color(0xA9C8B7, 0x42604F)
+    static let pale = Color(0xBCD4C6, 0x3A5044)
+    static let wood = Color(0x97BCA7, 0x4D6F5C)
     static let petal = Color(0x9AD6B5, 0xD5EBDD)
-    static let ink = Color(0x2A3830, 0xD9E3DD)
-    static let muted = Color(0x586860, 0x96A79D)
-    static let line = Color(0xE3EAE5, 0x26312B)
+    static let sky = Color(0xD5EADD, 0x24352C)  // the scene on Today
+    static let sun = Color(0x9AD6B5, 0x9CC4AD)
+    static let hill = Color(0xB3D6C1, 0x345042)
+    static let ink = Color(0x1F2D25, 0xE3ECE6)
+    static let muted = Color(0x4C5C53, 0xA3B4AA)
+    static let line = Color(0xD8E2DB, 0x2D3A33)
 }
 
 extension Font {

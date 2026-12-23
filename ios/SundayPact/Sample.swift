@@ -24,7 +24,7 @@ import Foundation
         var marks = DayMarks(Data())  // only for this launch
         let today = pact.day(made.now)
         for (i, goal) in (pact.member("Sam")?.goals ?? []).enumerated() {
-            for back in 0..<40 where (back + i) % (i == 0 ? 3 : 5) == 1 { marks.toggle(goal.id, Pact.shift(today, by: -back)) }
+            for back in 0..<40 where (back + i) % (i == 0 ? 3 : 5) == 1 || UserDefaults.standard.bool(forKey: "everyDay") { marks.toggle(goal.id, Pact.shift(today, by: -back)) }
         }
         UserDefaults.standard.register(defaults: [DayMarks.place: marks.data])
     }

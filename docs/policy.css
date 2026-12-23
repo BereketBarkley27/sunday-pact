@@ -1,5 +1,5 @@
-:root { color-scheme: light dark; --page: #f8faf8; --ink: #2a3830; --muted: #586860; --leaf: #2f7655; --on-leaf: #f8faf8; }
-@media (prefers-color-scheme: dark) { :root { --page: #131916; --ink: #d9e3dd; --muted: #96a79d; --leaf: #79bc98; --on-leaf: #14251c; } }
+:root { color-scheme: light dark; --page: #f8faf8; --ink: #1f2d25; --muted: #4c5c53; --leaf: #27704d; --on-leaf: #f8faf8; }
+@media (prefers-color-scheme: dark) { :root { --page: #131916; --ink: #e3ece6; --muted: #a3b4aa; --leaf: #82c6a1; --on-leaf: #14251c; } }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
 main { max-width: 640px; margin: 0 auto; padding: 40px 24px 64px; }
 h1 { margin: 0 0 8px; font-size: 27px; line-height: 1.1; letter-spacing: -0.02em; }
