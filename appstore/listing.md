@@ -67,6 +67,4 @@ Both show the icon's sprout, sun and hill. They appear on iOS 27 and later.
 
 ## Still needed before submitting
 
-- A public contact email on the privacy and rules pages
-- A name, phone number and email for the reviewer
 - The app tried on two real phones with a TestFlight build (the CloudKit schema is in Production since 2026-12-23), and the `owner` role given to your account there
