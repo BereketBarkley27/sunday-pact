@@ -128,6 +128,10 @@ class Block(BaseModel):
     on: bool
 
 
+class Break(BaseModel):
+    on: bool
+
+
 class Report(BaseModel):
     who: int
     reason: Literal["hateful", "sexual", "other"]
@@ -355,12 +359,17 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
             goals.c.member_id.in_([m.id for m in people]), goals.c.status == "active").group_by(goals.c.member_id)).all())
         day = today(g.tz)
         ahead = g.first_sunday if not r else r.sunday + timedelta(days=7)
+        past = history_of(c, me, r)
+        year = (r.sunday if r else ahead).year  # turns over on the first Sunday of January
         out = {
             "me": {"id": me.id, "name": me.name, "creator": me.id == g.creator_id},
             "group": {"name": g.name, "stake": g.stake, "invite": f"/join/{g.code}", "full": len(people) >= MAX_MEMBERS},
             "members": [{"id": m.id, "name": m.name, "goals": counts.get(m.id, 0), "blocked": m.id in mine_blocked} for m in people],
             "goals": [{"id": x.id, "text": x.text, "weekly": x.weekly, "hidden": x.hidden, "status": x.status,
-                       "shape": x.shape, "small": SHAPES[x.shape][1]} for x in my_goals],
+                       "shape": x.shape, "small": SHAPES[x.shape][1],
+                       "year": [{"sunday": e.sunday.isoformat(), "kept": e.kept} for e in past if e.goal_id == x.id and e.sunday.year == year]}
+                      for x in my_goals],
+            "year": year, "review": review(my_goals, past, r), "quiet": quiet_weeks(c, g, me, r),
             "today": day.isoformat(), "next": ahead.isoformat(), "round": None,
             "dares": [{"id": d.id, "from": everyone[d.from_id], "to": everyone[d.to_id], "mine": d.to_id == me.id,
                        "text": d.text, "status": d.status}
@@ -376,8 +385,51 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
         out["badges"] = badges(c, me)
         out["streak"] = history
         if r:
-            out["round"] = round_state(c, g, me, r, everyone, unlocked, apart)
+            out["round"] = round_state(c, g, me, r, everyone, unlocked, apart, past)
         return out
+
+    def history_of(c, me, r):
+        """My own promises, oldest first. This week joins once I have posted. `kept` is null for weeks I never posted."""
+        if not r:
+            return []
+        return c.execute(select(entries.c.goal_id, entries.c.weekly, entries.c.kept, rounds.c.sunday)
+                         .join(posts, posts.c.id == entries.c.post_id).join(rounds, rounds.c.id == posts.c.round_id)
+                         .where(posts.c.member_id == me.id, (rounds.c.id != r.id) | posts.c.posted_at.is_not(None))
+                         .order_by(rounds.c.sunday)).all()
+
+    def review(my_goals, past, r):
+        """From the first Sunday of a month until the next one: how last month went, for each resolution I still have."""
+        if not r or r.sunday.day > 7:
+            return None
+        last = r.sunday.replace(day=1) - timedelta(days=1)
+        out = []
+        for x in my_goals:
+            weeks = [e.kept for e in past if e.goal_id == x.id and (e.sunday.year, e.sunday.month) == (last.year, last.month) and e.kept is not None]
+            if weeks:
+                out.append({"id": x.id, "text": x.text, "kept": sum(weeks), "of": len(weeks)})
+        return {"month": f"{last:%Y-%m}", "goals": out} if out else None
+
+    def quiet_weeks(c, g, me, r):
+        """How many Sundays in a row, before this one, I was in and never posted. A break, or a post, ends the run."""
+        if not r:
+            return 0
+        posted = dict(c.execute(select(rounds.c.sunday, posts.c.posted_at).join(posts, posts.c.round_id == rounds.c.id)
+                                .where(posts.c.member_id == me.id)).all())
+        if posted.get(r.sunday):
+            return 0
+        run, day = 0, r.sunday - timedelta(days=7)
+        while day in posted and posted[day] is None:
+            run, day = run + 1, day - timedelta(days=7)
+        return run
+
+    def misses(past, entry):
+        """How many weeks in a row, before this one, I missed this same promise. Changing the promise starts over."""
+        run = 0
+        for e in reversed([e for e in past if e.goal_id == entry.goal_id]):
+            if e.kept is not False or e.weekly != entry.weekly:
+                break
+            run += 1
+        return run
 
     def scores(c, g, me, r):
         """Did the tree bloom each Sunday? This Sunday stays secret until I post, and only counts once it is decided."""
@@ -400,7 +452,7 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
     def target(total):
         return math.ceil(total * TARGET_SHARE - 1e-9)
 
-    def round_state(c, g, me, r, names, unlocked, apart):
+    def round_state(c, g, me, r, names, unlocked, apart, past):
         ps = c.execute(select(posts).where(posts.c.round_id == r.id).order_by(posts.c.member_id)).all()
         ids = [p.id for p in ps]
         es, cs, rs = {}, {}, {}
@@ -423,6 +475,7 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
                                     "text": e.text if mine or not (e.hidden or quiet) else "Private promise",
                                     "weekly": e.weekly if mine or not (e.hidden or quiet) else "",
                                     "small": SHAPES[e.shape][1] if mine else None,
+                                    "misses": misses(past, e) if mine and not posted else None,
                                     "kept": e.kept if show else None} for e in es.get(p.id, [])]}
             if show:
                 person |= {"note": "" if quiet else p.note, "replies": [] if quiet else rs.get(p.id, []), "cheered": me.id in cs.get(p.id, []),
@@ -488,6 +541,14 @@ def create_app(database_url, now=lambda: datetime.now(timezone.utc)):
         if changes and not c.execute(goals.update().where(goals.c.id == goal_id, goals.c.member_id == me.id,
                                                           goals.c.status != "dropped").values(**changes)).rowcount:
             raise HTTPException(404, "That resolution is gone")
+        return {"ok": True}
+
+    @app.post("/api/break")
+    def take_a_break(body: Break, me=Me, c=Conn):
+        """Pause every resolution at once, or pick them all up again."""
+        current_round(c, group_of(c, me))
+        was, now_ = ("active", "paused") if body.on else ("paused", "active")
+        c.execute(goals.update().where(goals.c.member_id == me.id, goals.c.status == was).values(status=now_))
         return {"ok": True}
 
     # Sunday

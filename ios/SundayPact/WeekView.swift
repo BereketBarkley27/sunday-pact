@@ -3,9 +3,13 @@ import SwiftUI
 struct WeekView: View {
     let state: PactState
     let openBuddy: () -> Void
+    let openMe: () -> Void
     @Binding var covered: Bool  // the check-in sheet is up, or still sliding away
     @Environment(Store.self) private var store
     @State private var checkingIn = false
+    @State private var reviewing = false
+    @State private var resting = false
+    @AppStorage("reviewed") private var reviewed = ""  // the last month looked back on
 
     var body: some View {
         ScrollView {
@@ -16,15 +20,18 @@ struct WeekView: View {
                     Text(Day.long(state.round?.sunday ?? state.next)).font(.body(14)).foregroundStyle(Color.muted)
                 }
                 hero
+                if state.round?.isIn == true && state.round?.posted == false && !state.onBreak {
+                    Button("Post my week") { covered = true; checkingIn = true }.buttonStyle(MainButton())
+                    if state.quiet >= 2 { restCard }
+                }
+                if state.onBreak { breakCard }
+                if let review = due { reviewCard(review) }
                 if state.streak.contains(where: \.bloom) { streak }
                 if !state.boosts.from.isEmpty {
                     card(title: "\(state.boosts.from.formatted()) \(state.boosts.from.count == 1 ? "is" : "are") rooting for you", text: "Go grow a leaf this week.")
                 }
                 if state.boosts.open && state.members.count > 1 { EncourageRow(state: state) }
                 if let round = state.round {
-                    if round.isIn && !round.posted {
-                        Button("Post my week") { covered = true; checkingIn = true }.buttonStyle(MainButton())
-                    }
                     if let watcher = round.watcher, let nudge = watcher.nudge, !round.posted {
                         card(title: "\(watcher.name) is checking in", text: nudge)
                     }
@@ -48,6 +55,14 @@ struct WeekView: View {
         .refreshable { await store.load() }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.white)
+        .sheet(isPresented: $reviewing) {
+            if let review = state.review { ReviewView(review: review, state: state, change: openMe) }
+        }
+        .confirmationDialog("Take a break?", isPresented: $resting, titleVisibility: .visible) {
+            Button("Pause my resolutions") { Task { await store.change("POST", "/api/break", ["on": true]) } }
+        } message: {
+            Text("New Sundays won’t count you in until you start again. Your year stays as it is.")
+        }
         .sensoryFeedback(.success, trigger: state.round?.bloomed == true) { _, bloomed in bloomed }
         .fullScreenCover(isPresented: $checkingIn, onDismiss: { covered = false }) {
             if let mine = state.round?.mine { CheckInView(promises: mine.promises, others: state.members.count > 1) }
@@ -102,7 +117,7 @@ struct WeekView: View {
         let run = state.streak.reversed().prefix { $0.bloom }.count
         return HStack {
             Text("Bloom streak").font(.strong(15))
-            Text(run == 0 ? "Bloom next Sunday to restart it" : run == 1 ? "1 Sunday" : "\(run) Sundays").font(.body(15)).foregroundStyle(Color.muted)
+            Text(run == 0 ? "Bloom to restart it" : run == 1 ? "1 Sunday" : "\(run) Sundays").font(.body(15)).foregroundStyle(Color.muted)
             Spacer()
             HStack(spacing: 6) {
                 ForEach(state.streak.suffix(5), id: \.sunday) { week in
@@ -138,6 +153,55 @@ struct WeekView: View {
                 }
             }
         }
+    }
+
+    /// Last month, after this week's post, until it has been opened.
+    private var due: Review? {
+        guard let review = state.review, reviewed != "\(state.me.id) \(review.month)" else { return nil }
+        return state.round?.isIn == true && state.round?.posted == false ? nil : review
+    }
+
+    private func reviewCard(_ review: Review) -> some View {
+        Button {
+            reviewing = true
+            reviewed = "\(state.me.id) \(review.month)"
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "calendar").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 44, height: 44).background(Color.leaf, in: LeafShape())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your \(Day.month(review.month))").font(.title(19))
+                    Text("Look back, then set up this month").font(.body(15)).foregroundStyle(Color(hex: 0x3F5548))
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.leaf)
+            }
+            .padding(16).background(Color.mist, in: .rect(cornerRadius: 18)).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var restCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Good to see you").font(.title(19))
+            Text("It’s been a few Sundays. Pick it back up today, or take a break until you’re ready.").font(.body(15)).foregroundStyle(Color(hex: 0x3F5548))
+            Button("Take a break") { resting = true }.buttonStyle(TextLink())
+        }
+        .padding(16).padding(.bottom, -8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.mist, in: .rect(cornerRadius: 18))
+    }
+
+    private var breakCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("You’re on a break").font(.title(19))
+                Text("Your resolutions are right where you left them.").font(.body(15)).foregroundStyle(Color(hex: 0x3F5548))
+            }
+            Button("Start again") { Task { await store.change("POST", "/api/break", ["on": false]) } }
+                .buttonStyle(ChoiceButton(picked: true)).disabled(store.busy)
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.mist, in: .rect(cornerRadius: 18))
     }
 
     private func card(title: String, text: String) -> some View {

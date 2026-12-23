@@ -6,7 +6,7 @@ import json
 import os
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import uvicorn
@@ -66,7 +66,38 @@ def midweek():
     return t["Sam"]
 
 
+def april(done):
+    """The first Sunday of April: a year taking shape, last month to look back on, and a promise missed twice in a row."""
+    clock[0] = datetime(2026, 12, 29, 17, tzinfo=timezone.utc)
+    t = crew(PEOPLE)
+    for week in range(14 if done else 13):
+        clock[0] = datetime(2027, 1, 3, 23, tzinfo=timezone.utc) + timedelta(days=7 * week)
+        for i, (name, goals) in enumerate(PEOPLE.items()):
+            if name == "Sam" and week == 6:
+                continue  # one Sunday slipped by
+            post(t[name], "", *([week not in (4, 12), week < 11 and week % 4 != 2] if name == "Sam" else [(week + i + k) % 5 > 0 for k in range(len(goals))]))
+    clock[0] = datetime(2027, 4, 4, 23, tzinfo=timezone.utc)
+    call(t["Sam"], "GET", "/api/state")
+    return t["Sam"]
+
+
+def away():
+    """Sam has been silent for two Sundays."""
+    clock[0] = datetime(2026, 12, 29, 17, tzinfo=timezone.utc)
+    t = crew(PEOPLE)
+    for week in range(3):
+        clock[0] = datetime(2027, 1, 3, 23, tzinfo=timezone.utc) + timedelta(days=7 * week)
+        for name, goals in PEOPLE.items():
+            if name != "Sam":
+                post(t[name], "", *[True for _ in goals])
+    return t["Sam"]
+
+
 def stage(level):
+    if level in ("april", "review"):
+        return april(level == "review")
+    if level == "away":
+        return away()
     if level == "midweek":
         return midweek()
     clock[0] = datetime(2026, 12, 29, 17, tzinfo=timezone.utc)
@@ -91,7 +122,8 @@ def stage(level):
 
 
 if __name__ == "__main__":
-    tokens = {level: stage(level) for level in ("before", "sunday", "posted", "bloom", "midweek")}
+    tokens = {level: stage(level) for level in ("before", "sunday", "posted", "bloom", "midweek", "april", "review", "away")}
+    clock[0] = datetime(2027, 1, 3, 23, tzinfo=timezone.utc)
     if len(sys.argv) > 1:
         Path(sys.argv[1]).write_text(json.dumps(tokens))
     print("Sign in from Xcode with the launch arguments: -debugToken <token> -finishedSetup YES")

@@ -367,7 +367,7 @@ private struct RemindPage: View {
     @State private var asking = false
 
     var body: some View {
-        Page(title: "When should we remind you?", text: "One nudge each Sunday to post your week. Pick a time you’ll be free.",
+        Page(title: "When should we remind you?", text: "A nudge each Sunday to post your week, and one on Monday if you haven’t.",
              at: store.canInvite ? 5 : 4, back: store.canInvite ? .share : nil) {
             DatePicker("Sunday reminder time", selection: $time, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)

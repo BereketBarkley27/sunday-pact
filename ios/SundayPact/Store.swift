@@ -34,6 +34,7 @@ final class Store {
             let fresh: PactState = try await api.get("/api/state")
             state = fresh
             WidgetSnapshot.publish(fresh)
+            Reminder.follow(fresh)
             loadFailed = false
         } catch let error as APIError where error.status == 401 {
             signOut()
@@ -107,6 +108,7 @@ final class Store {
             }
             fresh = try await api.get("/api/state")
             state = fresh
+            Reminder.follow(fresh)
             var next = Draft()
             next.step = canInvite ? .share : .remind
             draft = next
@@ -188,6 +190,7 @@ final class Store {
         fresh.suggested = draft.suggested
         draft = fresh
         WidgetSnapshot.publish(nil)
+        Reminder.follow(nil)
         Reminder.turnOff()
     }
 

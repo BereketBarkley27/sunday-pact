@@ -12,6 +12,11 @@ struct PactState: Decodable {
     let badges: Badges
     let streak: [Sunday]
     let boosts: Boosts
+    let year: Int
+    let review: Review?
+    let quiet: Int  // Sundays in a row without a post, before this one
+
+    var onBreak: Bool { !goals.isEmpty && goals.allSatisfy(\.paused) }
 }
 
 struct Me: Decodable {
@@ -42,8 +47,29 @@ struct Goal: Decodable, Identifiable {
     let status: String
     let shape: String
     let small: String
+    let year: [Week]
 
+    var kept: Int { year.filter { $0.kept == true }.count }
+    var answered: Int { year.filter { $0.kept != nil }.count }
     var paused: Bool { status == "paused" }
+}
+
+/// How one Sunday went for one resolution. `kept` is nil when nothing was posted.
+struct Week: Decodable {
+    let sunday: String
+    let kept: Bool?
+}
+
+/// Last month, shown from the first Sunday of a new one.
+struct Review: Decodable {
+    struct Line: Decodable, Identifiable {
+        let id: Int
+        let text: String
+        let kept: Int
+        let of: Int
+    }
+    let month: String
+    let goals: [Line]
 }
 
 struct Round: Decodable {
@@ -87,6 +113,7 @@ struct Promise: Decodable {
     let text: String
     let weekly: String
     let small: String?
+    let misses: Int?  // weeks in a row this same promise was missed, before this one; only on mine
     let kept: Bool?
 }
 
@@ -151,6 +178,29 @@ enum Day {
     static func long(_ day: String) -> String {
         guard let date = formatter("yyyy-MM-dd").date(from: day) else { return day }
         return formatter("EEEE, MMMM d").string(from: date)
+    }
+
+    /// "2027-03" to "March"
+    static func month(_ month: String) -> String {
+        guard let date = formatter("yyyy-MM-dd").date(from: "\(month)-01") else { return month }
+        return formatter("LLLL").string(from: date)
+    }
+
+    /// January to December, as single letters.
+    static var monthLetters: [String] { formatter("yyyy").veryShortStandaloneMonthSymbols }
+
+    /// Every Sunday of a year, by month.
+    static func sundays(in year: Int) -> [[String]] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return (1...12).map { month in
+            (1...31).compactMap { day in
+                let parts = DateComponents(year: year, month: month, day: day)
+                guard let date = calendar.date(from: parts), calendar.component(.month, from: date) == month,
+                      calendar.component(.weekday, from: date) == 1 else { return nil }
+                return String(format: "%04d-%02d-%02d", year, month, day)
+            }
+        }
     }
 
     static var today: String {

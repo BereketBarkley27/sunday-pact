@@ -142,7 +142,7 @@ def test_private_goal_hides_words_not_result(world):
     world.at(2027, 1, 3, 18)
     post(a, True, False), post(b, True, True)
     p = state(b)["round"]["people"][0]["promises"][0]
-    assert p == {"entry": None, "text": "Private promise", "weekly": "", "small": None, "kept": True}
+    assert p == {"entry": None, "text": "Private promise", "weekly": "", "small": None, "misses": None, "kept": True}
     assert "Work out" not in str(state(b)["round"]["people"][0])
 
 

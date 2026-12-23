@@ -49,4 +49,7 @@ shoot 12-share before week -finishedSetup NO -onboardingStep share
 shoot 13-remind before week -finishedSetup NO -onboardingStep remind
 shoot 14-midweek midweek week
 shoot 15-streak midweek buddy
+shoot 16-year april me
+shoot 17-review review week -reviewed none
+shoot 18-away away week
 rm shots/0-warmup.png

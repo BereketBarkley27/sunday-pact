@@ -5,6 +5,7 @@ struct MeView: View {
     @Environment(Store.self) private var store
     @State private var reminding = false
     @State private var remindAt = Reminder.time
+    @State private var midweek = Reminder.midweek
     @State private var denied = false
     @State private var leaving = false
 
@@ -17,7 +18,9 @@ struct MeView: View {
                     Text("Your resolutions").font(.title(30))
                     GoalList(state: state)
                 }
+                if !state.goals.isEmpty { YearView(state: state) }
                 badgeGrid
+                reminders
                 group
             }
             .padding(20)
@@ -62,17 +65,25 @@ struct MeView: View {
         }
     }
 
-    private var group: some View {
+    private var reminders: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(state.group.name).font(.title(22))
+            Text("Reminders").font(.title(22))
             Toggle(reminding ? "Remind me on Sundays" : "Remind me Sundays at \(remindAt.formatted(date: .omitted, time: .shortened))", isOn: Binding(get: { reminding }, set: setReminder)).tint(.leaf)
             if reminding {
                 DatePicker("Reminder time", selection: $remindAt, displayedComponents: .hourAndMinute)
                     .onChange(of: remindAt) { _, new in
                         Reminder.time = new
-                        setReminder(true)
                     }
+                Toggle("A nudge on Wednesdays too", isOn: $midweek).tint(.leaf)
+                    .onChange(of: midweek) { _, new in Reminder.midweek = new }
+                Text("If you haven’t posted by Monday, you get one more. If you go quiet, so do we.").font(.body(14)).foregroundStyle(Color.muted)
             }
+        }
+    }
+
+    private var group: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(state.group.name).font(.title(22))
             ForEach(state.members) { member in
                 Divider().overlay(Color.line)
                 HStack(spacing: 12) {

@@ -10,6 +10,7 @@ struct CheckInView: View {
         var kept: Bool?
         var plan: Plan?
         var smaller: String
+        var choosing = false  // asked to change a promise after a first miss
         var ready: Bool { kept == true || (kept == false && plan != nil && (plan != .shrink || !smaller.trimmed.isEmpty)) }
     }
 
@@ -23,7 +24,7 @@ struct CheckInView: View {
     init(promises: [Promise], others: Bool) {
         self.promises = promises
         self.others = others
-        _answers = State(initialValue: promises.map { Answer(smaller: $0.small ?? "") })
+        _answers = State(initialValue: promises.map { Answer(smaller: $0.small == $0.weekly ? "" : $0.small ?? "") })
     }
 
     var body: some View {
@@ -55,6 +56,7 @@ struct CheckInView: View {
         .sensoryFeedback(.selection, trigger: answers.map(\.kept))
         .animation(.snappy, value: answers.map(\.kept))
         .animation(.snappy, value: answers.map(\.plan))
+        .animation(.snappy, value: answers.map(\.choosing))
     }
 
     private var ready: Bool { answers.allSatisfy(\.ready) }
@@ -68,20 +70,30 @@ struct CheckInView: View {
             HStack(spacing: 8) {
                 Button("Kept it") { answer.wrappedValue.kept = true }.buttonStyle(ChoiceButton(picked: answer.wrappedValue.kept == true))
                     .accessibilityAddTraits(answer.wrappedValue.kept == true ? .isSelected : [])
-                Button("Not this week") { answer.wrappedValue.kept = false }.buttonStyle(ChoiceButton(picked: answer.wrappedValue.kept == false))
+                Button("Not this week") {
+                    answer.wrappedValue.kept = false
+                    if (promise.misses ?? 0) == 0 && answer.wrappedValue.plan == nil { answer.wrappedValue.plan = .same }  // one miss is just a miss
+                }.buttonStyle(ChoiceButton(picked: answer.wrappedValue.kept == false))
                     .accessibilityAddTraits(answer.wrappedValue.kept == false ? .isSelected : [])
             }
-            if answer.wrappedValue.kept == false {
+            if answer.wrappedValue.kept == false && (promise.misses ?? 0) == 0 && !answer.wrappedValue.choosing {
+                HStack {
+                    Text("It happens. Same promise next week.").font(.body(15)).foregroundStyle(Color.muted)
+                    Spacer()
+                    Button("Change it") { answer.wrappedValue.choosing = true }.buttonStyle(TextLink())
+                }
+            } else if answer.wrappedValue.kept == false {
+                let run = (promise.misses ?? 0) + 1, fresh = run > 2
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("It happens. What about next week?").font(.strong(15))
+                    Text(run == 1 ? "What about next week?" : fresh ? "A few weeks in a row. How about a fresh start?" : "Two in a row. Want to make it easier?").font(.strong(15))
                     LazyVGrid(columns: [GridItem(spacing: 8), GridItem()], spacing: 8) {
                         ForEach(Plan.allCases, id: \.self) { plan in
-                            Button(plan.rawValue) { answer.wrappedValue.plan = plan }
+                            Button(fresh && plan == .shrink ? "Start fresh" : plan.rawValue) { answer.wrappedValue.plan = plan }
                                 .buttonStyle(ChoiceButton(picked: answer.wrappedValue.plan == plan, soft: true))
                                 .accessibilityAddTraits(answer.wrappedValue.plan == plan ? .isSelected : [])
                         }
                     }
-                    if answer.wrappedValue.plan == .shrink { Field(label: "Next week I promise", text: answer.smaller) }
+                    if answer.wrappedValue.plan == .shrink { Field(label: fresh ? "My new promise" : "Next week I promise", text: answer.smaller) }
                 }
                 .padding(14).background(Color(hex: 0xF4F8F5), in: .rect(cornerRadius: 14))
             }

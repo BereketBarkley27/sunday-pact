@@ -71,7 +71,7 @@ struct MainView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            WeekView(state: state, openBuddy: { tab = .buddy }, covered: $covered)
+            WeekView(state: state, openBuddy: { tab = .buddy }, openMe: { tab = .me }, covered: $covered)
                 .tabItem { Label("Week", systemImage: "leaf") }.tag(Tab.week)
             BuddyView(state: state, openWeek: { tab = .week })
                 .tabItem { Label("Buddy", systemImage: "bubble.left") }.tag(Tab.buddy)

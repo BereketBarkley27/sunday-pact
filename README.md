@@ -19,6 +19,12 @@ Then run the app in the simulator from Xcode. To sign in as someone from the dem
 
 Run the server tests with `.venv/bin/pytest`. They also run on Postgres if you set `TEST_DATABASE_URL`, and they **delete everything** in that database.
 
+Reminders are set on each phone, never by the server. The rules for them are in `ReminderPlan.swift`, and you can check them without a phone:
+
+```bash
+mkdir -p build && swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/main.swift -o build/plan && build/plan
+```
+
 ## Before it goes on real phones
 
 1. Host `server/` (it has a Dockerfile) with a Postgres database, and set `DATABASE_URL`.
