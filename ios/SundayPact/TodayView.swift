@@ -214,7 +214,7 @@ struct InviteButton: View {
     let url: URL
     let group: String
 
-    static func message(_ group: String) -> Text { Text("Join \(group) on Sunday Pact. Get the app first, then open this link.") }
+    static func message(_ group: String) -> Text { Text("Join \(group) on New Year, New Me. Get the app first, then open this link.") }
 
     var body: some View {
         ShareLink(item: url, message: Self.message(group)) { Text("Invite friends") }.buttonStyle(MainButton())

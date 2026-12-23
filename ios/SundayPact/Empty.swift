@@ -85,7 +85,7 @@ struct FirstSteps: View {
             Button("Open Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
             Button("Not now", role: .cancel) {}
         } message: {
-            Text("Turn them on for Sunday Pact, then try again.")
+            Text("Turn them on for New Me, then try again.")
         }
     }
 

@@ -51,7 +51,7 @@ struct LoadingView: View {
     var body: some View {
         VStack(spacing: 16) {
             if store.loadFailed {
-                Text("Can’t reach Sunday Pact").font(.title(20))
+                Text("Can’t reach New Year, New Me").font(.title(20))
                 Text(store.loadProblem).foregroundStyle(Color.muted).multilineTextAlignment(.center)
                 Button("Try again") { Task { await store.load() } }.buttonStyle(MainButton())
             } else {

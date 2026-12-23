@@ -1,8 +1,8 @@
 # App Store listing
 
-Nothing here is submitted yet. Limits are Apple's: name and subtitle 30 characters, promotional text 170, keywords 100, description 4,000.
+This is filled in on App Store Connect as a draft. Nothing is submitted yet. Limits are Apple's: name and subtitle 30 characters, promotional text 170, keywords 100, description 4,000.
 
-**Name:** Sunday Pact
+**Name:** New Year, New Me
 
 **Subtitle:** Resolutions with friends
 
@@ -33,13 +33,13 @@ WHEN LIFE HAPPENS
 
 YOUR YEAR
 • Every Sunday of your year on one page, seen only by you
-• Mark the days you did something, kept only on your phone
+• Mark the days you did something and watch a small plant grow. Those marks stay on your phone
 • A short look back each month
 • Badges, dares and a little cheering on between Sundays
 • Widgets for your tree and the days until Sunday
 • Light and dark looks
 
-Sunday Pact has no ads and does not track you. Groups are shared through iCloud, so everyone needs to be signed in to iCloud on their iPhone. It uses none of your iCloud storage.
+It’s free, has no ads and does not track you. Groups are shared through iCloud, so everyone needs to be signed in to iCloud on their iPhone. It uses none of your iCloud storage.
 
 ## Screenshots, in order
 
@@ -52,9 +52,15 @@ Run `ios/screenshots.sh`. It saves them in `shots/` (not on GitHub).
 5. `12-you` Your year
 6. `27-dark-tree` Dark mode
 
+## Price, age rating and privacy answers
+
+- **Price:** free. Every country except mainland China, which asks for extra paperwork. iPhone only, not Mac or Vision Pro.
+- **Age rating:** 13+. Apple's questions work out to 4+; it is raised because the privacy page says the app is not for children under 13. Yes to user-generated content and to messaging; no or none to everything else. Social media is no, since groups are private, by invitation and at most ten people.
+- **Privacy:** the only data we can read is in a report. Name, emails or text messages (notes between friends), other user content and user ID. All linked to the person, all for app functionality, none for tracking. `PrivacyInfo.xcprivacy` says the same.
+
 ## Still needed before submitting
 
-- iCloud tried on two real phones, and the schema deployed to Production
-- The privacy and rules pages online, with a public contact email
-- Price, countries, age rating, privacy answers and a contact for the reviewer
-- A group the reviewer can join
+- A public contact email on the privacy and rules pages
+- A name, phone number and email for the reviewer
+- The CloudKit schema deployed to Production, then the app tried on two real phones
+- A build uploaded from Xcode

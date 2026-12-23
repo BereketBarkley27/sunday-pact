@@ -117,7 +117,7 @@ private struct WelcomePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Sunday Pact").font(.strong(15)).foregroundStyle(Color.leaf)
+                Text("New Year, New Me").font(.strong(15)).foregroundStyle(Color.leaf)
                 TreeView(leaves: Self.leaves, bloomed: true)
                     .frame(maxWidth: 380).frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityHidden(true)
                 Text("Keep your resolutions together").font(.title(28)).accessibilityAddTraits(.isHeader)

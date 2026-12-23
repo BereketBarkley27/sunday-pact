@@ -194,7 +194,7 @@ struct CountdownView: View {
                 Label(entry.countdown, systemImage: "leaf.fill")
             default:
                 VStack(alignment: .leading, spacing: 1) {
-                    Label("Sunday Pact", systemImage: "leaf.fill").font(.strong(13))
+                    Label("New Year, New Me", systemImage: "leaf.fill").font(.strong(13))
                     Text(entry.countdown).font(.title(18)).minimumScaleFactor(0.7).lineLimit(1)
                     Text(entry.isSunday && entry.owes ? "Then see everyone’s" : "One honest sentence").font(.body(13)).opacity(0.7)
                 }

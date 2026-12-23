@@ -42,7 +42,7 @@ struct Conflict: Error {}
     /// Stays the same on every phone this person signs in to, so asking twice never makes a second member.
     private func myID() async throws -> String {
         guard try await container.accountStatus() == .available else {
-            throw PactError("Sunday Pact shares through iCloud. Sign in to iCloud in Settings, then try again.")
+            throw PactError("New Year, New Me shares through iCloud. Sign in to iCloud in Settings, then try again.")
         }
         return "m" + (try await container.userRecordID().recordName)
     }
@@ -66,7 +66,7 @@ struct Conflict: Error {}
 
     func start(_ key: GroupKey, group: GroupRecord, name: String, now: Date) async throws -> Place {
         let id = try await myID()
-        guard !(await banned(id)) else { throw PactError("This account can’t join groups on Sunday Pact.") }
+        guard !(await banned(id)) else { throw PactError("This account can’t join groups on New Year, New Me.") }
         // The key comes from the draft, so trying again after a lost connection finishes the same group.
         try await fetch(key)
         var pact = Pact(group: group, members: [])
@@ -87,7 +87,7 @@ struct Conflict: Error {}
 
     func join(_ place: Place, name: String, now: Date) async throws -> Place {
         let id = try await myID(), key = place.key
-        guard !(await banned(id)) else { throw PactError("This account can’t join groups on Sunday Pact.") }
+        guard !(await banned(id)) else { throw PactError("This account can’t join groups on New Year, New Me.") }
         var tries = 0
         while true {
             var pact = try await load(place)

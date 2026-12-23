@@ -48,7 +48,7 @@ final class Store {
                 checkedBan = true
                 if await cloud.banned(place.me) {
                     await leave()
-                    fail("You were removed from Sunday Pact for breaking the group rules.")
+                    fail("You were removed from New Year, New Me for breaking the group rules.")
                 }
             }
         } catch let error as PactError where error.kind == .signedOut {

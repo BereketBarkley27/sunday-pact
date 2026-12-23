@@ -1,4 +1,4 @@
-# Sunday Pact
+# New Year, New Me
 
 An iPhone app for keeping New Year's resolutions with friends. Everyone promises something small each week. On Sunday you post how it went, and only then see how your friends did. Every kept promise grows a leaf on the group's tree.
 
