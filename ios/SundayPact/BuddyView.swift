@@ -15,7 +15,7 @@ struct BuddyView: View {
                 if let buddy {
                     about(buddy)
                 } else {
-                    Text("Your buddy").font(.title(24))
+                    Text("Your buddy").font(.title(24)).accessibilityAddTraits(.isHeader)
                     Text(state.members.count < 2 ? "Buddies start once a friend joins the group." : "Buddies are picked each Sunday. Yours will be here on \(Day.long(state.next)).")
                         .foregroundStyle(Color.muted)
                 }
@@ -59,7 +59,7 @@ struct BuddyView: View {
             if let member = state.members.first(where: { $0.id == buddy.id }) { PersonMenu(member: member).padding(.trailing, -12) }
         }
         pairStreak(buddy)
-        Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(21))
+        Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(21)).accessibilityAddTraits(.isHeader)
         VStack(spacing: 0) {
             ForEach(Array(buddy.promises.enumerated()), id: \.offset) { _, promise in
                 Divider().overlay(Color.line)

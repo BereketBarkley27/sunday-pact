@@ -198,7 +198,7 @@ struct WeekView: View {
 
     private var restCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Good to see you").font(.title(16))
+            Text("Good to see you").font(.title(16)).accessibilityAddTraits(.isHeader)
             Text("It’s been a few Sundays. Pick it back up today, or take a break until you’re ready.").font(.body(14)).foregroundStyle(Color.muted)
             Button("Take a break") { resting = true }.buttonStyle(TextLink())
         }
@@ -209,7 +209,7 @@ struct WeekView: View {
     private var breakCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("You’re on a break").font(.title(16))
+                Text("You’re on a break").font(.title(16)).accessibilityAddTraits(.isHeader)
                 Text("Your resolutions are right where you left them.").font(.body(14)).foregroundStyle(Color.muted)
             }
             Button("Start again") { Task { await store.change("POST", "/api/break", ["on": false]) } }
@@ -221,7 +221,7 @@ struct WeekView: View {
 
     private func card(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.title(16))
+            Text(title).font(.title(16)).accessibilityAddTraits(.isHeader)
             Text(text).font(.body(14)).foregroundStyle(Color.muted)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -337,7 +337,7 @@ private struct EncourageRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Root for a friend").font(.title(16))
+            Text("Root for a friend").font(.title(16)).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 18) {
                     ForEach(Array(state.members.enumerated()), id: \.element.id) { i, member in
@@ -378,7 +378,7 @@ private struct DareCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.title(16))
+                Text(title).font(.title(16)).accessibilityAddTraits(.isHeader)
                 Text(dare.text).font(.body(14)).foregroundStyle(Color.muted)
             }
             if dare.mine {

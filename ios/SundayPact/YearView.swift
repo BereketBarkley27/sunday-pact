@@ -62,7 +62,7 @@ struct ReviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your \(Day.month(review.month))").font(.title(24))
+                    Text("Your \(Day.month(review.month))").font(.title(24)).accessibilityAddTraits(.isHeader)
                     Text(opening).foregroundStyle(Color.muted)
                 }
                 ForEach(review.goals) { line in
