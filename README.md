@@ -36,7 +36,7 @@ server/.venv/bin/python -W ignore ios/Tests/Compare/compare.py
 ## Before it goes on real phones
 
 1. In Xcode, choose your team for both targets, `SundayPact` and `SundayPactWidgets`, under Signing & Capabilities. This registers the iCloud container `iCloud.app.sundaypact.ios` and the App Group `group.app.sundaypact.ios`.
-2. In CloudKit Console, import `ios/schema.ckdb` into Development, give your own account the `owner` role, then deploy the schema to Production.
+2. In CloudKit Console, import `ios/schema.ckdb` into Development, give your own account the `owner` role, then deploy the schema to Production (done on 2026-12-23). Roles are given separately in each environment: once you have started or joined a group in a TestFlight build, give your own account the `owner` role in Production too, or you can't read reports there.
 3. Try a group on two phones with two Apple Accounts. The simulator checks everything except iCloud.
 4. Put the contact email in `docs/privacy.html` and `docs/rules.html`, read both pages, and turn on GitHub Pages for the `docs` folder. The app links to them there, and invite links open `docs/join.html`.
 

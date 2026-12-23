@@ -62,5 +62,5 @@ Run `ios/screenshots.sh`. It saves them in `shots/` (not on GitHub).
 
 - A public contact email on the privacy and rules pages
 - A name, phone number and email for the reviewer
-- The CloudKit schema deployed to Production, then the app tried on two real phones
+- The app tried on two real phones with a TestFlight build (the CloudKit schema is in Production since 2026-12-23), and the `owner` role given to your account there
 - A build uploaded from Xcode
