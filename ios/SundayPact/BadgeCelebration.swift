@@ -96,7 +96,7 @@ private struct BadgeCard: View {
         }
         .padding(24)
         .frame(maxWidth: 340)
-        .background(Color.page, in: .rect(cornerRadius: 24))
+        .background(Color.page, in: .rect(cornerRadius: Corner.sheet))
         .padding(24)
         .onAppear { stamped = true }
         .sensoryFeedback(.success, trigger: stamped)

@@ -43,7 +43,7 @@ struct BuddyView: View {
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: 18))
+        .background(Color.card, in: .rect(cornerRadius: Corner.block))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Your streak with \(buddy.name): \(run)")
     }
@@ -86,11 +86,11 @@ struct BuddyView: View {
                     }
                 }
                 .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.card, in: .rect(cornerRadius: 18))
+                .background(Color.card, in: .rect(cornerRadius: Corner.block))
             }
             Button("See the group’s week", action: openWeek).buttonStyle(MainButton())
         } else if let sent {
-            Text(sent).padding(14).background(Color.card, in: .rect(cornerRadius: 18)).frame(maxWidth: .infinity, alignment: .trailing)
+            Text(sent).padding(14).background(Color.card, in: .rect(cornerRadius: Corner.block)).frame(maxWidth: .infinity, alignment: .trailing)
             Text("\(buddy.name) sees this when they open the app. A text gets there faster.").font(.body(14)).foregroundStyle(Color.muted)
             ShareLink(item: sent) { Text("Text it too") }.buttonStyle(MainButton())
         } else {

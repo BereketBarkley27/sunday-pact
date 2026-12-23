@@ -61,7 +61,7 @@ struct FriendsView: View {
                     }
                     Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted)
                 }
-                .padding(18).background(Color.card, in: .rect(cornerRadius: 24)).contentShape(.rect)
+                .padding(18).background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
             }
             .buttonStyle(.plain)
         } else if others.isEmpty {
@@ -80,7 +80,7 @@ struct FriendsView: View {
                 .multilineTextAlignment(.center)
                 if let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
             }
-            .padding(20).padding(.top, 6).frame(maxWidth: .infinity).background(Color.card, in: .rect(cornerRadius: 24))
+            .padding(20).padding(.top, 6).frame(maxWidth: .infinity).background(Color.card, in: .rect(cornerRadius: Corner.block))
             VStack(alignment: .leading, spacing: 16) {
                 Text("What you do together").font(.title(18)).accessibilityAddTraits(.isHeader)
                 IconLine(icon: "person.2", title: "Get a buddy", text: "A new one each Sunday. You check on each other.")
@@ -92,7 +92,7 @@ struct FriendsView: View {
                 Text("Buddies start on Sunday").font(.title(18))
                 Text("Each Sunday you get one friend to check on, and one checks on you.").font(.body(14)).foregroundStyle(Color.muted)
             }
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 24))
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
         }
     }
 
@@ -162,6 +162,6 @@ struct FriendsView: View {
             Text("If the tree doesn’t bloom, you all have to").font(.body(13)).foregroundStyle(Color.muted)
             Text(state.group.stake)
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
     }
 }

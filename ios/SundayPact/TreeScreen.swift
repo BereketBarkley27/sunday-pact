@@ -57,7 +57,7 @@ struct TreeScreen: View {
         }
         .multilineTextAlignment(.leading)
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: 24))
+        .background(Color.card, in: .rect(cornerRadius: Corner.block))
     }
 
     private var leaves: [Leaf] {
@@ -219,7 +219,7 @@ struct Stat: View {
             Text(label).font(.body(12)).foregroundStyle(Color.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 12).padding(.horizontal, 6)
-        .background(Color.card, in: .rect(cornerRadius: 16)).accessibilityElement(children: .combine)
+        .background(Color.card, in: .rect(cornerRadius: Corner.block)).accessibilityElement(children: .combine)
     }
 }
 
@@ -271,7 +271,7 @@ struct FeedRow: View {
         ForEach(Array((person.replies ?? []).enumerated()), id: \.offset) { _, reply in
             (Text(reply.who).font(.strong(13)) + Text("  " + reply.text).font(.body(13)))
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Color.card, in: .rect(cornerRadius: 14))
+                .background(Color.card, in: .rect(cornerRadius: Corner.block))
         }
         if member?.blocked == true {
             Text("Blocked. You won’t see each other’s words.").font(.body(13)).foregroundStyle(Color.muted)

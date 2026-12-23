@@ -19,7 +19,7 @@ struct Popup<Content: View>: View {
         .font(.body(15)).foregroundStyle(Color.ink)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
-        .presentationCornerRadius(28)
+        .presentationCornerRadius(Corner.sheet)
         .presentationBackground(Color.page)
     }
 }
@@ -106,7 +106,7 @@ struct FriendPopup: View {
                         Text(status(person, mine: mine)).foregroundStyle(Color.muted)
                     }
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
                 if !mine && !member.blocked { actions(state, member) }
             }
         }
@@ -172,7 +172,7 @@ struct DarePopup: View {
                             if text == idea { Image(systemName: "checkmark").font(.system(size: 13)).foregroundStyle(Color.leaf) }
                         }
                         .font(.body(14)).padding(.horizontal, 14).frame(minHeight: 46)
-                        .background(Color.card, in: .rect(cornerRadius: 12)).contentShape(.rect)
+                        .background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(text == idea ? .isSelected : [])
                 }
@@ -246,7 +246,7 @@ struct GroupPage: View {
                             Text("If you miss your target").font(.body(13)).foregroundStyle(Color.muted)
                             Text(state.group.stake)
                         }
-                        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
+                        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
                     }
                     VStack(spacing: 0) {
                         ForEach(state.members) { member in
@@ -262,7 +262,7 @@ struct GroupPage: View {
         }
         .font(.body(15)).foregroundStyle(Color.ink)
         .background(Color.page)
-        .presentationCornerRadius(28)
+        .presentationCornerRadius(Corner.sheet)
         .sheet(item: $friend) { FriendPopup(id: $0.id) }
     }
 

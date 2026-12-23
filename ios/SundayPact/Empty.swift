@@ -76,7 +76,7 @@ struct FirstSteps: View {
                         Button { remind() } label: { line("Set a Sunday reminder", "So the week doesn’t slip by", reminding) }.allowsHitTesting(!reminding)
                     }
                     .buttonStyle(.plain)
-                    .padding(.horizontal, 16).background(Color.card, in: .rect(cornerRadius: 18))
+                    .padding(.horizontal, 16).background(Color.card, in: .rect(cornerRadius: Corner.block))
                 }
             }
         }

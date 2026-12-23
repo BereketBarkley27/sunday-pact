@@ -23,7 +23,7 @@ struct GoalCard: View {
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: 18)).contentShape(.rect)
+        .background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(goal.text). \(goal.paused ? "Paused" : goal.weekly). \(goal.summary)")
     }

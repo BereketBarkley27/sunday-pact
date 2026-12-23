@@ -68,7 +68,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.body(13)).foregroundStyle(Color.muted).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 14) { content() }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
         }
     }
 

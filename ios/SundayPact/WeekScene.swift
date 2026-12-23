@@ -85,6 +85,6 @@ struct WeekHero<Content: View>: View {
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color.card).clipShape(.rect(cornerRadius: 24))
+        .background(Color.card).clipShape(.rect(cornerRadius: Corner.block))
     }
 }

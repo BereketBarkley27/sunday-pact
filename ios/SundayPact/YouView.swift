@@ -110,7 +110,7 @@ struct YouView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(16).background(Color.card, in: .rect(cornerRadius: 18)).accessibilityElement(children: .combine)
+        .padding(16).background(Color.card, in: .rect(cornerRadius: Corner.block)).accessibilityElement(children: .combine)
     }
 
     /// This year in three numbers. They count the resolutions still on the list.

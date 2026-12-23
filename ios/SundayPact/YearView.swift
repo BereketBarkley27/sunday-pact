@@ -26,7 +26,7 @@ struct YearCard: View {
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: 18))
+        .background(Color.card, in: .rect(cornerRadius: Corner.block))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(goal.text). \(goal.summary)")
     }
@@ -76,7 +76,7 @@ struct ReviewView: View {
                         if line.kept * 2 < line.of { Text("Try a smaller promise this month.").font(.body(14)).foregroundStyle(Color.muted) }
                     }
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.card, in: .rect(cornerRadius: 18))
+                    .background(Color.card, in: .rect(cornerRadius: Corner.block))
                     .accessibilityElement(children: .combine)
                 }
             }

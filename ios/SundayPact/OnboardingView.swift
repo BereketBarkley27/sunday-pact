@@ -170,7 +170,7 @@ private struct ResolutionPage: View {
                             Text(idea).font(.body(15)).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 16).frame(minHeight: 52).background(Color.card, in: .rect(cornerRadius: 14)).contentShape(.rect)
+                        .padding(.horizontal, 16).frame(minHeight: 52).background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(store.draft.resolution == idea ? .isSelected : [])
@@ -205,7 +205,7 @@ private struct PromisePage: View {
                 LeafShape().fill(Color.leaf).frame(width: 18, height: 18)
                 Text(store.draft.resolution.trimmed).font(.strong(15))
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 14))
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
             Field(label: "Each week I promise", prompt: "Do it once", text: $store.draft.weekly).submitLabel(.done)
             Text("Keep it and a leaf grows on your group’s tree. You can change it any time.")
                 .font(.body(14)).foregroundStyle(Color.muted)
@@ -225,7 +225,7 @@ private struct PromisePage: View {
                             }
                             .accessibilityLabel("Remove \(goal.text)")
                         }
-                        .padding(.leading, 16).padding(.vertical, 8).background(Color.card, in: .rect(cornerRadius: 14))
+                        .padding(.leading, 16).padding(.vertical, 8).background(Color.card, in: .rect(cornerRadius: Corner.block))
                     }
                 }
             }
@@ -262,7 +262,7 @@ private struct StartPage: View {
                             Image(systemName: "chevron.down").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.muted)
                         }
                         .padding(14).frame(minHeight: 50)
-                        .background(Color.well, in: .rect(cornerRadius: 12))
+                        .background(Color.well, in: .rect(cornerRadius: Corner.control))
                         .contentShape(.rect)
                     }
                     .accessibilityLabel("First check in, \(Day.long(store.draft.first))")

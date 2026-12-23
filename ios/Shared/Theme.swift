@@ -26,6 +26,13 @@ extension Color {
     static let line = Color(0xD8E2DB, 0x2D3A33)
 }
 
+/// Every square-edged shape takes its corners from here, so blocks line up. Pills, avatars and leaves stay round.
+enum Corner {
+    static let control: CGFloat = 8  // buttons, choices and fields
+    static let block: CGFloat = 10  // cards, rows and the scene
+    static let sheet: CGFloat = 16  // pop-ups
+}
+
 extension Font {
     static func title(_ size: CGFloat) -> Font { .custom("Gabarito-SemiBold", size: size, relativeTo: .title) }
     static func body(_ size: CGFloat) -> Font { .custom("Figtree-Regular", size: size, relativeTo: .body) }
@@ -39,7 +46,7 @@ struct MainButton: ButtonStyle {
         configuration.label
             .font(.strong(15))
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(enabled ? Color.leaf : .well, in: .rect(cornerRadius: 14))
+            .background(enabled ? Color.leaf : .well, in: .rect(cornerRadius: Corner.control))
             .foregroundStyle(enabled ? Color.onLeaf : .muted)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
@@ -55,7 +62,7 @@ struct ChoiceButton: ButtonStyle {
         configuration.label
             .font(picked ? .strong(14) : .body(14))
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(picked ? (soft ? Color.pale : .leaf) : .well, in: .rect(cornerRadius: 12))
+            .background(picked ? (soft ? Color.pale : .leaf) : .well, in: .rect(cornerRadius: Corner.control))
             .foregroundStyle(picked && !soft ? Color.onLeaf : .ink)
             .contentShape(.rect)
     }
@@ -86,7 +93,7 @@ struct Field: View {
                 .foregroundStyle(Color.ink)
                 .accessibilityLabel(label)
                 .padding(14)
-                .background(Color.well, in: .rect(cornerRadius: 12))
+                .background(Color.well, in: .rect(cornerRadius: Corner.control))
                 .onChange(of: text) { _, new in if new.count > limit { text = String(new.prefix(limit)) } }
         }
     }

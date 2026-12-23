@@ -137,7 +137,7 @@ struct TodayView: View {
             Button("Take a break") { resting = true }.buttonStyle(TextLink())
         }
         .padding(16).padding(.bottom, -8).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: 18))
+        .background(Color.card, in: .rect(cornerRadius: Corner.block))
     }
 
     /// Last month, after this week's post, until it has been opened.
@@ -178,7 +178,7 @@ struct TodayView: View {
             Text(text).font(.body(14)).foregroundStyle(Color.muted)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: 18)).accessibilityElement(children: .combine)
+        .background(Color.card, in: .rect(cornerRadius: Corner.block)).accessibilityElement(children: .combine)
     }
 
     private func row(icon: String, title: String, text: String, action: @escaping () -> Void) -> some View {
@@ -194,7 +194,7 @@ struct TodayView: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted)
             }
-            .padding(16).background(Color.card, in: .rect(cornerRadius: 18)).contentShape(.rect)
+            .padding(16).background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -244,7 +244,7 @@ struct DareCard: View {
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: 18))
+        .background(Color.card, in: .rect(cornerRadius: Corner.block))
     }
 
     private var title: String {

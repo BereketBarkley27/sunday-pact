@@ -45,7 +45,7 @@ struct PromiseDays: View {
                 .sensoryFeedback(.success, trigger: reached) { _, now in now }
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
         .animation(.snappy, value: done)
         .sheet(isPresented: $looking) {
             Popup {
@@ -134,7 +134,7 @@ struct MonthCard: View {
             }
             .font(.body(13)).padding(.top, 4)
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
     }
 
     private func weeks(_ marks: DayMarks) -> String {
@@ -181,7 +181,7 @@ struct RecentDays: View {
                 Button("Mark a day", action: start).buttonStyle(ChoiceButton())
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
         .accessibilityElement(children: total == 0 ? .contain : .ignore)
         .accessibilityLabel(total == 0 ? "" : "You marked \(total) \(total == 1 ? "day" : "days") in the last five weeks")
     }
