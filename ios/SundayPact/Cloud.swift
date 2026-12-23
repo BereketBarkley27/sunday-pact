@@ -85,7 +85,9 @@ struct Conflict: Error {}
             share.publicPermission = .readWrite  // anyone with the invite link can join
             saving.append(share)
         }
-        try await write(saving, zone, policy: .allKeys)
+        do { try await write(saving, zone, policy: .allKeys) } catch let error as CKError where error.isFull {
+            throw PactError("Your iCloud storage is full, so there’s no room for a new group. Free up a little space, or ask a friend to start the group and send you the invite. Joining doesn’t use your storage.")
+        }
         return place
     }
 
@@ -194,12 +196,16 @@ struct Conflict: Error {}
     }
 }
 
+private extension CKError {
+    var isFull: Bool { code == .quotaExceeded || partialErrorsByItemID?.values.contains { ($0 as? CKError)?.code == .quotaExceeded } == true }
+}
+
 /// What to tell someone when iCloud says no.
 func explain(_ error: Error) -> String {
     if let error = error as? PactError { return error.message }
+    if (error as? CKError)?.isFull == true { return "The iCloud storage of whoever started this group is full. Once they free up some space, try again." }
     switch (error as? CKError)?.code {
     case .notAuthenticated, .accountTemporarilyUnavailable: return "Sign in to iCloud in Settings, then try again."
-    case .quotaExceeded: return "The iCloud storage behind this group is full. Free up some space, then try again."
     case .networkUnavailable, .networkFailure: return "Check your connection and try again."
     case .permissionFailure, .participantMayNeedVerification: return "iCloud didn’t let you into this group. Open the invite link again."
     case .requestRateLimited, .serviceUnavailable, .zoneBusy: return "iCloud is busy. Try again in a minute."
