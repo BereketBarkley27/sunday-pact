@@ -38,7 +38,7 @@ struct BuddyView: View {
                 .background(run > 0 ? Color.leaf : .pale, in: LeafShape())
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your streak with \(buddy.name)").font(.strong(16))
-                Text(run == 0 ? "Both post this week to start one." : run == 1 ? "You both posted last time you were buddies." : "You both posted the last \(run) times you were buddies.")
+                Text(run == 0 ? "Both post this week to start one." : run == 1 ? "You both posted. Keep it going." : "You both posted \(run) times in a row.")
                     .font(.body(14)).foregroundStyle(Color.muted)
             }
         }

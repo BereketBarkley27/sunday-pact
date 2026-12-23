@@ -29,7 +29,7 @@ shoot() {  # name, demo stage, tab, extra launch arguments
   local args=(); [ -n "$token" ] && args=(-debugToken "$token" -finishedSetup YES -badges off -startTab "$3")
   args+=("${@:4}")
   xcrun simctl launch --terminate-running-process "$phone" app.sundaypact.ios ${args[@]+"${args[@]}"} >/dev/null
-  case "$1" in *-warmup|*-welcome|*-posted|*-bloom|*-midweek|*-share) sleep 4;; *) sleep 2;; esac  # the tree takes a moment to grow
+  sleep 4  # the app takes a moment to open, and the tree to grow
   xcrun simctl io "$phone" screenshot "shots/$1.png" >/dev/null
 }
 code=$(curl -fs -H "Authorization: Bearer $(token_for before)" http://127.0.0.1:8000/api/state | python3 -c "import json,sys; print(json.load(sys.stdin)['group']['invite'].split('/')[-1])")

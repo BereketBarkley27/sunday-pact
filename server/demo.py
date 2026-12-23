@@ -46,7 +46,7 @@ def post(token, note, *kept):
 
 PEOPLE = {
     "Sam": ["Work out every week", "Launch my portfolio"], "Maya": ["Run every week", "Cook at home more", "Learn Spanish"],
-    "Theo": ["Stop scrolling in bed", "Read every night"], "Priya": ["Save $5,000", "Finish my novel"], "Jo": ["Run once a week", "Read more"],
+    "Theo": ["Stop scrolling in bed", "Read every night"], "Priya": ["Save $5,000", "Finish my novel"], "Jo": ["Run more often", "Read more"],
 }
 
 
