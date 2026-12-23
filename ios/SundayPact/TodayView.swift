@@ -26,8 +26,9 @@ struct TodayView: View {
                     if owes && !state.onBreak && state.quiet >= 2 { restCard }
                     if let review = due { reviewCard(review) }
                 }
+                if state.round == nil { FirstSteps(state: state) { open(.you) } }
                 if !state.goals.contains(where: { !$0.paused }) {
-                    if state.goals.isEmpty {
+                    if state.goals.isEmpty && state.round != nil {
                         section("Your promises") {
                             row(icon: "plus", title: "Add your first resolution", text: "Up to three, each with one small promise a week") { open(.you) }
                         }
@@ -83,7 +84,7 @@ struct TodayView: View {
                 Spacer(minLength: 0)
             }
             .padding(18).background(Color.card, in: .rect(cornerRadius: 24)).accessibilityElement(children: .combine)
-            if friends.isEmpty, let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
+            if friends.isEmpty, state.round != nil, let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
         }
     }
 
@@ -185,69 +186,14 @@ struct TodayView: View {
     }
 }
 
-/// One promise and the days I worked on it. The marks stay on this phone.
-private struct PromiseDays: View {
-    let goal: Goal
-    let sunday: String?  // nil when there is nothing to mark
-    let today: String
-    @AppStorage(DayMarks.place) private var saved = Data()
-
-    var body: some View {
-        let marks = DayMarks(saved), days = sunday.map(Day.week) ?? [], done = days.filter { marks.has(goal.id, $0) }.count
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(goal.weekly)
-                    Text(goal.text).font(.body(13)).foregroundStyle(Color.muted)
-                }
-                Spacer(minLength: 12)
-                if done > 0 { Text(done == 1 ? "1 day" : "\(done) days").font(.body(13)).foregroundStyle(Color.leaf) }
-            }
-            if !days.isEmpty { HStack(spacing: 0) {
-                ForEach(days, id: \.self) { day in
-                    let on = marks.has(goal.id, day)
-                    Button { saved = marks.toggled(goal.id, day) } label: {
-                        Text(Day.letter(day)).font(.custom("Figtree-Regular", fixedSize: 13)).foregroundStyle(on ? Color.onLeaf : .muted)
-                            .frame(width: 34, height: 34).background(on ? Color.leaf : day > today ? .clear : .well, in: LeafShape())
-                            .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
-                    }
-                    .buttonStyle(.plain).disabled(day > today)
-                    .accessibilityLabel(Day.long(day)).accessibilityValue(on ? "Done" : "Not marked")
-                }
-            }
-            .sensoryFeedback(.selection, trigger: done) }
-        }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 18))
-    }
-}
-
-/// The days I marked, by resolution. Private, so they never leave the phone.
-struct DayMarks {
-    static let place = "dayMarks"
-    private var days: [String: Set<String>]
-
-    init(_ saved: Data) { days = (try? JSONDecoder().decode([String: Set<String>].self, from: saved)) ?? [:] }
-
-    func has(_ goal: String, _ day: String) -> Bool { days[goal]?.contains(day) == true }
-
-    /// How many days of the week ending on this Sunday.
-    func count(_ goal: String, week sunday: String) -> Int { Day.week(ending: sunday).filter { has(goal, $0) }.count }
-
-    func toggled(_ goal: String, _ day: String) -> Data {
-        var copy = days
-        if copy[goal, default: []].remove(day) == nil { copy[goal, default: []].insert(day) }
-        let old = Pact.shift(day, by: -60)
-        for key in copy.keys { copy[key] = copy[key]!.filter { $0 > old } }
-        return (try? JSONEncoder().encode(copy)) ?? Data()
-    }
-}
-
 struct InviteButton: View {
     let url: URL
     let group: String
 
+    static func message(_ group: String) -> Text { Text("Join \(group) on Sunday Pact. Get the app first, then open this link.") }
+
     var body: some View {
-        ShareLink(item: url, message: Text("Join \(group) on Sunday Pact. Get the app first, then open this link.")) { Text("Invite friends") }.buttonStyle(MainButton())
+        ShareLink(item: url, message: Self.message(group)) { Text("Invite friends") }.buttonStyle(MainButton())
     }
 }
 

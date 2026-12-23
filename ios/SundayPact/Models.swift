@@ -202,6 +202,12 @@ enum Day {
         return formatter("EEEEE").string(from: date)
     }
 
+    static func isSunday(_ day: String) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return formatter("yyyy-MM-dd").date(from: day).map { calendar.component(.weekday, from: $0) == 1 } ?? false
+    }
+
     /// Monday to this Sunday.
     static func week(ending sunday: String) -> [String] { (0..<7).map { Pact.shift(sunday, by: $0 - 6) } }
 

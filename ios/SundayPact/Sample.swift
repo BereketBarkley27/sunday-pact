@@ -3,7 +3,7 @@ import Foundation
 
 /// A made-up group in memory, for pictures and trying things out: `-demo bloom`. See `stages` for the rest.
 @MainActor final class SampleCloud: Cloud {
-    static let stages = ["before", "sunday", "posted", "bloom", "midweek", "april", "review", "away"]
+    static let stages = ["alone", "before", "sunday", "posted", "bloom", "midweek", "april", "review", "away"]
     private(set) var pact: Pact
     private let away: Bool  // not in the group yet, so onboarding shows
 
@@ -20,6 +20,13 @@ import Foundation
         let made = Self.make(away ? "before" : stage)
         pact = made.pact
         Clock.ahead = made.now.timeIntervalSinceNow
+        if stage == "alone" { return }
+        var marks = DayMarks(Data())  // only for this launch
+        let today = pact.day(made.now)
+        for (i, goal) in (pact.member("Sam")?.goals ?? []).enumerated() {
+            for back in 0..<40 where (back + i) % (i == 0 ? 3 : 5) == 1 { marks.toggle(goal.id, Pact.shift(today, by: -back)) }
+        }
+        UserDefaults.standard.register(defaults: [DayMarks.place: marks.data])
     }
 
     private static func date(_ day: String, _ hour: Double) -> Date {
@@ -36,7 +43,7 @@ import Foundation
             let entries = pact.rounds(at).last?.slot(who)?.entries ?? []
             act(who, .checkIn(zip(entries, kept).map { .init(goal: $0.goal, kept: $1, plan: $1 ? nil : "same") }, note: note), at)
         }
-        for (i, person) in people.enumerated() {
+        for (i, person) in people.enumerated() where stage != "alone" || i == 0 {
             let at = date(early, 12 + Double(i) / 10)
             try? pact.join(id: person.name, name: person.name, now: at)
             for goal in person.goals { act(person.name, .addGoal(text: goal, weekly: nil), at.addingTimeInterval(9)) }
@@ -44,7 +51,7 @@ import Foundation
         let sunday = date("2027-01-03", 18)
         func week(_ n: Int, from day: String = "2027-01-03") -> Date { date(Pact.shift(day, by: 7 * n), 18) }
         switch stage {
-        case "before": return (pact, date(early, 13))
+        case "alone", "before": return (pact, date(early, 13))
         case "midweek":  // four Sundays in, on the Tuesday after
             for n in 0..<4 {
                 for person in people { post(person.name, "", person.goals.indices.map { $0 == 0 || person.name != "Priya" }, week(n, from: "2026-12-13")) }

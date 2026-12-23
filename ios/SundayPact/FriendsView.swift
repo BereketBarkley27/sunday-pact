@@ -25,7 +25,7 @@ struct FriendsView: View {
                     if !others.isEmpty { everyone }
                     if !sent.isEmpty { dares }
                     if !state.group.stake.isEmpty { stake }
-                    if !state.group.full, let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
+                    if !others.isEmpty, !state.group.full, let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
                 }
                 .padding(20)
             }
@@ -64,11 +64,33 @@ struct FriendsView: View {
                 .padding(18).background(Color.card, in: .rect(cornerRadius: 24)).contentShape(.rect)
             }
             .buttonStyle(.plain)
+        } else if others.isEmpty {
+            VStack(spacing: 18) {
+                HStack(spacing: 10) {
+                    OpenSeat(size: 44)
+                    OpenSeat(size: 52)
+                    Avatar(name: state.me.name, index: 0, size: 64)
+                    OpenSeat(size: 52)
+                    OpenSeat(size: 44)
+                }
+                VStack(spacing: 4) {
+                    Text("It’s better with friends").font(.title(18)).accessibilityAddTraits(.isHeader)
+                    Text("You keep a promise more easily when someone is going to ask. Even one friend is enough to start.").font(.body(14)).foregroundStyle(Color.muted)
+                }
+                .multilineTextAlignment(.center)
+                if let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
+            }
+            .padding(20).padding(.top, 6).frame(maxWidth: .infinity).background(Color.card, in: .rect(cornerRadius: 24))
+            VStack(alignment: .leading, spacing: 16) {
+                Text("What you do together").font(.title(18)).accessibilityAddTraits(.isHeader)
+                IconLine(icon: "person.2", title: "Get a buddy", text: "A new one each Sunday. You check on each other.")
+                IconLine(icon: "heart", title: "Root for each other", text: "One tap before Sunday, a cheer after.")
+                IconLine(icon: "bolt", title: "Send a dare", text: "Something small and fun. They can say no.")
+            }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Text(others.isEmpty ? "It’s better with friends" : "Buddies start on Sunday").font(.title(18))
-                Text(others.isEmpty ? "Invite up to nine. Each Sunday, everyone gets one person to check on."
-                     : "Each Sunday you get one friend to check on, and one checks on you.").font(.body(14)).foregroundStyle(Color.muted)
+                Text("Buddies start on Sunday").font(.title(18))
+                Text("Each Sunday you get one friend to check on, and one checks on you.").font(.body(14)).foregroundStyle(Color.muted)
             }
             .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 24))
         }

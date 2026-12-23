@@ -78,7 +78,7 @@ struct MainView: View {
                 .tabItem { Label("Tree", systemImage: "tree") }.tag(Tab.tree)
             FriendsView(state: state, openTree: { tab = .tree })
                 .tabItem { Label("Friends", systemImage: "person.2") }.tag(Tab.friends)
-            YouView(state: state)
+            YouView(state: state, openToday: { tab = .today })
                 .tabItem { Label("You", systemImage: "leaf") }.tag(Tab.you)
         }
         .overlay { BadgeCelebration(state: state, held: covered) }

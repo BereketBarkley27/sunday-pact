@@ -236,7 +236,10 @@ final class Store {
         place = nil
         pact = nil
         state = nil
-        if keeps { Kept.pact = nil }
+        if keeps {
+            Kept.pact = nil
+            UserDefaults.standard.removeObject(forKey: DayMarks.place)
+        }
         finishedSetup = false
         deliveryError = nil
         checkedBan = false

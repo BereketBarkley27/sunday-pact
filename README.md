@@ -22,7 +22,7 @@ Run the app from Xcode with the launch arguments `-demo sunday -finishedSetup YE
 
 ```bash
 mkdir -p build
-swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
 swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/Reminders/main.swift -o build/plan && build/plan
 ```
 

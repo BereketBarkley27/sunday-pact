@@ -114,6 +114,24 @@ struct TreeScreen: View {
                     }
                     .padding(.vertical, 12)
                 }
+                if !state.group.full, let url = store.inviteURL {
+                    Divider().overlay(Color.line)
+                    ShareLink(item: url, message: InviteButton.message(state.group.name)) {
+                        HStack(spacing: 12) {
+                            OpenSeat()
+                            Text("Invite a friend")
+                            Spacer()
+                            Text("Room for \(Pact.mostMembers - state.members.count) more").font(.body(13)).foregroundStyle(Color.muted)
+                        }
+                        .padding(.vertical, 12).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("How it grows").font(.title(18)).accessibilityAddTraits(.isHeader)
+                    TreeLines(state: state)
+                }
+                .padding(.top, 20)
             }
         }
     }
@@ -122,10 +140,32 @@ struct TreeScreen: View {
         round.people.filter(\.mine) + round.people.filter { !$0.mine && $0.posted } + round.people.filter { !$0.mine && !$0.posted }
     }
 
+    private var days: String {
+        let left = Day.between(state.today, state.round?.sunday ?? state.next)
+        return left <= 0 ? "Today" : left == 1 ? "Tomorrow" : "In \(left) days"
+    }
+
     @ViewBuilder private var past: some View {
         let run = state.streak.reversed().prefix { $0.bloom }.count, blooms = state.streak.filter(\.bloom).count
         if state.streak.isEmpty {
-            Text("Each Sunday lands here once it’s decided. Your first is \(Day.long(state.round?.sunday ?? state.next)).").foregroundStyle(Color.muted)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Your story starts \(Day.short(state.round?.sunday ?? state.next))").font(.title(18)).accessibilityAddTraits(.isHeader)
+                    Text("Every Sunday lands here once it’s decided, with how many promises you all kept and whether the tree bloomed.").font(.body(14)).foregroundStyle(Color.muted)
+                }
+                VStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Divider().overlay(Color.line)
+                        HStack(spacing: 14) {
+                            LeafShape().fill(Color.well).frame(width: 36, height: 36)
+                            Text(Day.short(Pact.shift(state.round?.sunday ?? state.next, by: 7 * i))).foregroundStyle(Color.muted)
+                            Spacer()
+                            if i == 0 { Text(days).font(.body(13)).foregroundStyle(Color.muted) }
+                        }
+                        .padding(.vertical, 12).opacity(1 - Double(i) * 0.3).accessibilityElement(children: .combine)
+                    }
+                }
+            }
         } else {
             HStack(spacing: 8) {
                 Stat(value: "\(blooms)", label: blooms == 1 ? "bloom" : "blooms")

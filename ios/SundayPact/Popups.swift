@@ -42,27 +42,8 @@ struct TreePopup: View {
     var body: some View {
         Popup {
             Text("How your tree grows").font(.title(21)).accessibilityAddTraits(.isHeader)
-            line("leaf.fill", "Every promise is a leaf", "It fills in when someone keeps theirs.")
-            line("eye.slash", "Results stay hidden", "You see everyone’s week once you post yours.")
-            line("camera.macro", "Enough leaves and it blooms", target)
+            TreeLines(state: state)
         }
-    }
-
-    private var target: String {
-        guard let round = state.round else { return "Your first check in is \(Day.long(state.next))." }
-        return "This week you need \(round.target) of \(round.total)."
-    }
-
-    private func line(_ icon: String, _ title: String, _ text: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Color.leaf)
-                .frame(width: 42, height: 42).background(Color.card, in: LeafShape()).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(text).font(.body(13)).foregroundStyle(Color.muted)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

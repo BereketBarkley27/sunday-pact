@@ -1,5 +1,5 @@
 // Checks the group's rules without a phone:
-// swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+// swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
 import Foundation
 
 var failures = 0
@@ -142,6 +142,19 @@ s.members.reverse()
 check("the order records arrive in doesn't matter", one == (try! JSONEncoder().encode(try! s.state(for: "Cy", now: b.now))).count && s.rounds(b.now).last?.slots.map(\.buddy) == b.pact.rounds(b.now).last?.slots.map(\.buddy))
 let copy = try! JSONDecoder().decode([MemberRecord].self, from: JSONEncoder().encode(b.pact.members))
 check("records survive the trip to iCloud and back", copy == b.pact.members)
+
+// Marked days
+var days = DayMarks(Data())
+for day in ["2027-01-04", "2027-01-06", "2027-01-12", "2027-01-31", "2027-02-01"] { days.toggle("a", day) }
+days.toggle("b", "2027-01-06")
+check("marked days are counted by week, month and year", days.count("a", week: "2027-01-10") == 2 && days.count("a", month: "2027-01") == 4 && days.active(["a", "b"], year: 2027) == 5 && days.count(on: "2027-01-06", ["a", "b"]) == 2)
+check("weeks in a row allow for a week that has only begun", days.run("a", week: "2027-01-17") == 2 && days.run("a", week: "2027-01-24") == 2 && days.run("a", week: "2027-01-31") == 1 && days.run("b", week: "2027-02-07") == 0)
+check("a mark can be taken back, and marks survive being saved", { days.toggle("b", "2027-01-06"); let again = DayMarks(days.data); return !again.has("b", "2027-01-06") && again.has("a", "2027-01-31") }())
+check("only marks for resolutions I still have count", days.any(["a", "gone"]) && !days.any(["b", "gone"]))
+check("a promise says how many days it needs", [("Do it 3 times", 3), ("Swap it for something else once", 1), ("Run twice", 2), ("three times a week", 3), ("Stretch every morning", 7), ("Walk twice a day", 7), ("Floss daily", 7), ("Cook 4 nights", 4), ("Do it 12 times", 7), ("No phone on weekdays", 5)].allSatisfy { DayMarks.target(of: $0) == $1 })
+check("other numbers are not days", ["Run 3 miles", "Read 20 pages", "15 minutes on the next step", "One hour on the next step", "Just log where I am", "Do it 0 times"].allSatisfy { DayMarks.target(of: $0) == nil })
+check("months line up under Monday to Sunday", { let j = Day.month(days: "2027-01"), f = Day.month(days: "2027-02"), a = Day.month(days: "2027-08"); return j.blanks == 4 && j.days.count == 31 && f.blanks == 0 && f.days.count == 28 && a.blanks == 6 }())
+check("Sundays are found", Day.isSunday("2027-01-03") && !Day.isSunday("2027-01-04"))
 
 // Keys and invite links
 let secret = GroupKey("mZ0Wq3n8R5tYb1uKc7dLfE2xPzJvHsAiG4oNQ6rTUeM")!, other = GroupKey(String(repeating: "A", count: 43))!

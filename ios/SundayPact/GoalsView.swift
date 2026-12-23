@@ -48,6 +48,7 @@ struct GoalPage: View {
                         Text(advice(goal)).foregroundStyle(Color.muted)
                     }
                     YearCard(goal: goal, year: state.year)
+                    MonthCard(goal: goal, today: state.today)
                     VStack(alignment: .leading, spacing: 10) {
                         Field(label: "Each week I promise", text: $weekly)
                         if weekly.trimmed != goal.weekly && !weekly.trimmed.isEmpty {

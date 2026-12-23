@@ -77,6 +77,12 @@ struct CheckInView: View {
         return DayMarks(saved).count(goal, week: sunday)
     }
 
+    private func tally(_ promise: Promise) -> String {
+        let days = marked(promise)
+        guard let target = DayMarks.target(of: promise.weekly), target > 1 else { return "You marked \(days) \(days == 1 ? "day" : "days")" }
+        return days >= target ? "You marked \(days) days, and promised \(target)" : "You marked \(days) of \(target) days"
+    }
+
     private var ready: Bool { answers.allSatisfy(\.ready) }
 
     private func question(_ promise: Promise, _ answer: Binding<Answer>) -> some View {
@@ -84,7 +90,7 @@ struct CheckInView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(promise.text).font(.strong(15))
                 Text(promise.weekly).font(.body(14)).foregroundStyle(Color.muted)
-                if marked(promise) > 0 { Text("You marked \(marked(promise)) \(marked(promise) == 1 ? "day" : "days")").font(.body(13)).foregroundStyle(Color.leaf) }
+                if marked(promise) > 0 { Text(tally(promise)).font(.body(13)).foregroundStyle(Color.leaf) }
             }
             HStack(spacing: 8) {
                 Button("Kept it") { answer.wrappedValue.kept = true }.buttonStyle(ChoiceButton(picked: answer.wrappedValue.kept == true))
