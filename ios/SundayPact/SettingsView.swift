@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
     @AppStorage("look") private var look = Look.system
+    @Environment(\.accessibilityReduceMotion) private var calm
     @State private var reminding = false
     @State private var remindAt = Reminder.time
     @State private var midweek = Reminder.midweek
@@ -28,6 +29,7 @@ struct SettingsView: View {
                                 .accessibilityAddTraits(look == one ? .isSelected : [])
                         }
                     }
+                    .animation(calm ? nil : .snappy(duration: 0.2), value: look)
                 }
                 section("Reminders") {
                     Toggle("Remind me on Sundays", isOn: Binding(get: { reminding }, set: setReminder)).tint(.leaf)

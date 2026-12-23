@@ -11,6 +11,7 @@ struct TodayView: View {
     @State private var resting = false
     @AppStorage(DayMarks.place) private var saved = Data()
     @AppStorage("reviewed") private var reviewed = ""  // the last month looked back on
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     private var owes: Bool { state.round?.isIn == true && state.round?.posted == false }
     private var friends: [Member] { state.members.filter { $0.id != state.me.id } }
@@ -22,26 +23,31 @@ struct TodayView: View {
                     Text(Day.long(state.today)).font(.body(13)).foregroundStyle(Color.muted)
                     Text("\(greeting), \(state.me.name)").font(.title(24)).accessibilityAddTraits(.isHeader)
                 }
+                .arrive()
                 VStack(spacing: 12) {
                     next
-                    if owes && !state.onBreak && state.quiet >= 2 { restCard }
-                    if let review = due { reviewCard(review) }
+                    if rests { restCard.transition(soft) }
+                    if let review = due { reviewCard(review).transition(soft) }
                 }
-                if state.round == nil { FirstSteps(state: state) { open(.you) } }
+                .arrive(1)
+                if state.round == nil { FirstSteps(state: state) { open(.you) }.arrive(2) }
                 if !state.goals.contains(where: { !$0.paused }) {
                     if state.goals.isEmpty && state.round != nil {
                         section("Your promises") {
                             row(icon: "plus", title: "Add your first resolution", text: "Up to three, each with one small promise a week") { open(.you) }
                         }
+                        .arrive(3)
                     }
                 } else {
                     section(marking == nil ? "Next week" : "Your promises", note: marking == nil ? "" : "Tap the days you did something. Only you see this.") {
                         ForEach(state.goals.filter { !$0.paused }) { PromiseDays(goal: $0, sunday: marking, today: state.today) }
                     }
+                    .arrive(3)
                 }
-                if hasNews { section("From your friends") { news } }
+                if hasNews { section("From your friends") { news }.arrive(4).transition(.asymmetric(insertion: .identity, removal: .opacity)) }
             }
             .padding(20)
+            .animation(calm ? nil : .snappy, value: cards)
         }
         .refreshable { await store.load() }
         .background(Color.page)
@@ -57,6 +63,14 @@ struct TodayView: View {
             if let mine = state.round?.mine { CheckInView(promises: mine.promises, others: state.members.count > 1) }
         }
     }
+
+    /// The cards that come and go. The page eases when one does.
+    private var cards: [String] {
+        let dares = state.dares.filter(\.mine).map(\.id)
+        return [rests ? "rest" : "", due?.month ?? "", nudge?.name ?? "", checkOn?.id ?? "", state.boosts.from.isEmpty ? "" : "boosts"] + dares
+    }
+    private var rests: Bool { owes && !state.onBreak && state.quiet >= 2 }
+    private var soft: AnyTransition { .scale(scale: 0.97).combined(with: .opacity) }
 
     // The next step
 
@@ -164,11 +178,11 @@ struct TodayView: View {
     private var hasNews: Bool { nudge != nil || checkOn != nil || !state.boosts.from.isEmpty || state.dares.contains(where: \.mine) }
 
     @ViewBuilder private var news: some View {
-        if let nudge { note("\(nudge.name) is checking in", nudge.text) }
-        if let checkOn { row(icon: "bubble.left", title: "Check in on \(checkOn.name)", text: "Your buddy hasn’t posted yet") { open(.friends) } }
-        ForEach(state.dares.filter(\.mine)) { DareCard(dare: $0) }
+        if let nudge { note("\(nudge.name) is checking in", nudge.text).transition(soft) }
+        if let checkOn { row(icon: "bubble.left", title: "Check in on \(checkOn.name)", text: "Your buddy hasn’t posted yet") { open(.friends) }.transition(soft) }
+        ForEach(state.dares.filter(\.mine)) { DareCard(dare: $0).transition(soft) }
         if !state.boosts.from.isEmpty {
-            note("\(state.boosts.from.formatted()) \(state.boosts.from.count == 1 ? "is" : "are") rooting for you", "Go grow a leaf this week.")
+            note("\(state.boosts.from.formatted()) \(state.boosts.from.count == 1 ? "is" : "are") rooting for you", "Go grow a leaf this week.").transition(soft)
         }
     }
 
@@ -196,7 +210,7 @@ struct TodayView: View {
             }
             .padding(16).background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
     }
 
     private func section<Content: View>(_ title: String, note: String = "", @ViewBuilder content: () -> Content) -> some View {

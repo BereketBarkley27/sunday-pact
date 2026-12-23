@@ -4,6 +4,8 @@ import SwiftUI
 struct YearCard: View {
     let goal: Goal
     let year: Int
+    @State private var grown = false
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     private var months: [[String]] { Day.sundays(in: year) }
 
@@ -20,6 +22,8 @@ struct YearCard: View {
                     VStack(spacing: 5) {
                         Text(Day.monthLetters[i]).font(.custom("Figtree-Regular", fixedSize: 11)).foregroundStyle(Color.muted)
                         ForEach(months[i], id: \.self) { WeekLeaf(week: weeks[$0]) }
+                            .scaleEffect(grown || calm ? 1 : 0.2).opacity(grown || calm ? 1 : 0)
+                            .animation(calm ? nil : .spring(duration: 0.4, bounce: 0.25).delay(Double(i) * 0.02), value: grown)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -27,6 +31,7 @@ struct YearCard: View {
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.card, in: .rect(cornerRadius: Corner.block))
+        .onAppear { grown = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(goal.text). \(goal.summary)")
     }
@@ -65,7 +70,7 @@ struct ReviewView: View {
                     Text("Your \(Day.month(review.month))").font(.title(24)).accessibilityAddTraits(.isHeader)
                     Text(opening).foregroundStyle(Color.muted)
                 }
-                ForEach(review.goals) { line in
+                ForEach(Array(review.goals.enumerated()), id: \.element.id) { i, line in
                     VStack(alignment: .leading, spacing: 10) {
                         Text(line.text).font(.strong(15))
                         HStack(spacing: 8) {
@@ -78,6 +83,7 @@ struct ReviewView: View {
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.card, in: .rect(cornerRadius: Corner.block))
                     .accessibilityElement(children: .combine)
+                    .arrive(i + 1)
                 }
             }
             .padding(20).padding(.top, 16)

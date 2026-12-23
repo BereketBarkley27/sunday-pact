@@ -48,7 +48,7 @@ struct CheckInView: View {
                 }
                 ForEach(promises.indices, id: \.self) { i in
                     Divider().overlay(Color.line)
-                    question(promises[i], $answers[i])
+                    question(promises[i], $answers[i]).arrive(i + 1)
                 }
                 Divider().overlay(Color.line)
                 Field(label: "One honest sentence", prompt: "What helped, or what got in the way?", text: $note, limit: 280, lines: 3)

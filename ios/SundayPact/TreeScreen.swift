@@ -10,6 +10,8 @@ struct TreeScreen: View {
     @State private var explaining = Launch.opens("tree")
     @State private var showingGroup = Launch.opens("group")
     @State private var friend: Member?
+    @State private var turns = 0  // switches between the two parts, so each one makes its entrance once
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         ScrollView {
@@ -25,11 +27,11 @@ struct TreeScreen: View {
                     }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityHint("Shows everyone in the group")
-                Button { explaining = true } label: { hero }.buttonStyle(.plain).accessibilityHint("Explains how the tree grows")
+                .buttonStyle(PressStyle()).accessibilityHint("Shows everyone in the group")
+                Button { explaining = true } label: { hero }.buttonStyle(PressStyle()).accessibilityHint("Explains how the tree grows")
                 HStack(spacing: 8) {
                     ForEach(Part.allCases, id: \.self) { one in
-                        Button(one.rawValue) { part = one }.buttonStyle(ChoiceButton(picked: part == one, soft: true))
+                        Button(one.rawValue) { show(one) }.buttonStyle(ChoiceButton(picked: part == one, soft: true))
                             .accessibilityAddTraits(part == one ? .isSelected : [])
                     }
                 }
@@ -43,6 +45,11 @@ struct TreeScreen: View {
         .sheet(isPresented: $showingGroup) { GroupPage() }
         .sheet(item: $friend) { FriendPopup(id: $0.id) }
         .sensoryFeedback(.success, trigger: state.round?.bloomed == true) { _, bloomed in bloomed }
+    }
+
+    private func show(_ one: Part) {
+        guard one != part else { return }
+        withAnimation(calm ? nil : .easeInOut(duration: 0.25)) { (part, turns) = (one, turns + 1) }
     }
 
     // The tree
@@ -93,39 +100,50 @@ struct TreeScreen: View {
 
     // Under the tree
 
+    /// Rows follow each other in the first time. Switching back only fades.
+    @ViewBuilder private func enter<Row: View>(_ order: Int, @ViewBuilder _ row: () -> Row) -> some View {
+        if turns == 0 { VStack(spacing: 0, content: row).arrive(order) } else { VStack(spacing: 0, content: row) }
+    }
+
     @ViewBuilder private var week: some View {
         VStack(spacing: 0) {
             if let round = state.round, !round.people.isEmpty {
-                ForEach(ordered(round)) { person in
-                    Divider().overlay(Color.line)
-                    FeedRow(person: person, member: person.mine ? nil : state.members.first { $0.id == person.id },
-                            index: state.index(of: person.id), canDare: state.canDare(person.id),
-                            openFriend: { friend = state.members.first { $0.id == person.id } })
+                ForEach(Array(ordered(round).enumerated()), id: \.element.id) { i, person in
+                    enter(i) {
+                        Divider().overlay(Color.line)
+                        FeedRow(person: person, member: person.mine ? nil : state.members.first { $0.id == person.id },
+                                index: state.index(of: person.id), canDare: state.canDare(person.id),
+                                openFriend: { friend = state.members.first { $0.id == person.id } })
+                    }
                 }
             } else {
-                ForEach(state.members) { member in
-                    Divider().overlay(Color.line)
-                    HStack(spacing: 12) {
-                        Avatar(name: member.name, index: state.index(of: member.id))
-                        Text(member.id == state.me.id ? "You" : member.name)
-                        Spacer()
-                        Text(member.goals == 0 ? "Still choosing" : member.goals == 1 ? "1 resolution" : "\(member.goals) resolutions")
-                            .font(.body(13)).foregroundStyle(Color.muted)
+                ForEach(Array(state.members.enumerated()), id: \.element.id) { i, member in
+                    enter(i) {
+                        Divider().overlay(Color.line)
+                        HStack(spacing: 12) {
+                            Avatar(name: member.name, index: state.index(of: member.id))
+                            Text(member.id == state.me.id ? "You" : member.name)
+                            Spacer()
+                            Text(member.goals == 0 ? "Still choosing" : member.goals == 1 ? "1 resolution" : "\(member.goals) resolutions")
+                                .font(.body(13)).foregroundStyle(Color.muted)
+                        }
+                        .padding(.vertical, 12)
                     }
-                    .padding(.vertical, 12)
                 }
                 if !state.group.full, let url = store.inviteURL {
-                    Divider().overlay(Color.line)
-                    ShareLink(item: url, message: InviteButton.message(state.group.name)) {
-                        HStack(spacing: 12) {
-                            OpenSeat()
-                            Text("Invite a friend")
-                            Spacer()
-                            Text("Room for \(Pact.mostMembers - state.members.count) more").font(.body(13)).foregroundStyle(Color.muted)
+                    enter(state.members.count) {
+                        Divider().overlay(Color.line)
+                        ShareLink(item: url, message: InviteButton.message(state.group.name)) {
+                            HStack(spacing: 12) {
+                                OpenSeat()
+                                Text("Invite a friend")
+                                Spacer()
+                                Text("Room for \(Pact.mostMembers - state.members.count) more").font(.body(13)).foregroundStyle(Color.muted)
+                            }
+                            .padding(.vertical, 12).contentShape(.rect)
                         }
-                        .padding(.vertical, 12).contentShape(.rect)
+                        .buttonStyle(PressStyle())
                     }
-                    .buttonStyle(.plain)
                 }
                 VStack(alignment: .leading, spacing: 16) {
                     Text("How it grows").font(.title(18)).accessibilityAddTraits(.isHeader)
@@ -168,9 +186,9 @@ struct TreeScreen: View {
             }
         } else {
             HStack(spacing: 8) {
-                Stat(value: "\(blooms)", label: blooms == 1 ? "bloom" : "blooms")
-                Stat(value: "\(run)", label: "in a row now")
-                Stat(value: "\(state.streak.map(\.kept).reduce(0, +))", label: "leaves grown")
+                Stat(value: "\(blooms)", label: blooms == 1 ? "bloom" : "blooms", counts: turns < 2)
+                Stat(value: "\(run)", label: "in a row now", counts: turns < 2)
+                Stat(value: "\(state.streak.map(\.kept).reduce(0, +))", label: "leaves grown", counts: turns < 2)
             }
             VStack(spacing: 0) {
                 ForEach(state.streak.reversed(), id: \.sunday) { one in
@@ -195,27 +213,35 @@ struct TreeScreen: View {
 /// How far the tree is from blooming. The notch is the target.
 private struct TargetBar: View {
     let kept, target, total: Int
+    @State private var shown = 0
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         GeometryReader { space in
             let unit = space.size.width / CGFloat(max(total, 1))
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.pale)
-                Capsule().fill(Color.leaf).frame(width: unit * CGFloat(kept))
+                Capsule().fill(Color.leaf).frame(width: unit * CGFloat(calm ? kept : shown))
                 Rectangle().fill(Color.card).frame(width: 3).offset(x: unit * CGFloat(target) - 1.5)
             }
         }
         .frame(height: 8).accessibilityHidden(true)
+        .onAppear { withAnimation(.easeOut(duration: 0.6)) { shown = kept } }
+        .onChange(of: kept) { _, new in withAnimation(.easeOut(duration: 0.4)) { shown = new } }
     }
 }
 
 /// One number and what it counts.
 struct Stat: View {
     let value, label: String
+    var counts = true  // counts up to a whole number when it first shows
 
     var body: some View {
         VStack(spacing: 2) {
-            Text(value).font(.title(20)).foregroundStyle(Color.leaf)
+            Group {
+                if counts, let number = Int(value) { CountUp(value: number) } else { Text(value).monospacedDigit() }
+            }
+            .font(.title(20)).foregroundStyle(Color.leaf)
             Text(label).font(.body(12)).foregroundStyle(Color.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 12).padding(.horizontal, 6)

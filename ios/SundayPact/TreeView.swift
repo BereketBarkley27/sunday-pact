@@ -22,22 +22,19 @@ struct TreeView: View {
     private var layout: TreeLayout { TreeLayout(count: leaves.count) }
     private var spots: [CGPoint] { layout.spots }
     private var size: CGFloat { layout.leafSize }
+    private var out: Bool { planted || calm }  // the branches are drawn, or on their way
+    private var sways: Bool { visible && !calm }
 
+    /// When the growth reaches this height. The tree comes up from the ground.
+    private func reach(_ spot: CGPoint) -> Double { 0.1 + (222 - spot.y) / 192 * 0.5 }
 
     var body: some View {
         GeometryReader { space in
             let scale = space.size.width / TreeLayout.canvas.width
             ZStack {
-                layout.branches.stroke(Color.wood, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                layout.trunk.stroke(Color.wood, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                ForEach(Array(leaves.count..<max(leaves.count, spots.count)), id: \.self) { i in  // a branch nobody has a promise for ends in a bud
-                    Circle().fill(Color.wood).frame(width: 12, height: 12).position(spots[i])
-                }
-                ForEach(Array(leaves.enumerated()), id: \.offset) { i, leaf in
-                    leafView(leaf, index: i).position(spots[i])
-                }
-                ForEach(TreeLayout.flowers.indices, id: \.self) { i in
-                    Flower(petals: .petal, open: flowering, delay: flowerDelay + Double(i) * 0.09, calm: calm).position(TreeLayout.flowers[i])
+                TreeLayout.ground.stroke(Color.wood, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                crown.animation(sways ? Animation.easeInOut(duration: 3.6).repeatForever() : nil) {
+                    $0.rotationEffect(.degrees(calm ? 0 : sways ? 0.7 : -0.7), anchor: UnitPoint(x: 0.5, y: 222 / TreeLayout.canvas.height))
                 }
                 if !calm {
                     ForEach(TreeLayout.flowers.indices, id: \.self) { i in
@@ -56,6 +53,30 @@ struct TreeView: View {
         .accessibilityLabel("Group tree with \(leaves.filter(\.kept).count) of \(leaves.count) leaves grown")
     }
 
+    /// Everything above the ground, which sways together.
+    private var crown: some View {
+        ZStack {
+            ForEach(spots.indices, id: \.self) { i in
+                TreeLayout.branch(to: spots[i]).trim(from: 0, to: out ? 1 : 0).stroke(Color.wood, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .opacity(out ? 1 : 0)  // a round cap shows even at no length
+                    .animation(calm ? nil : .easeOut(duration: 0.45).delay(reach(spots[i])), value: out)
+            }
+            TreeLayout.trunk.trim(from: 0, to: out ? 1 : 0).stroke(Color.wood, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .animation(calm ? nil : .easeOut(duration: 0.7), value: out)
+            ForEach(Array(leaves.count..<max(leaves.count, spots.count)), id: \.self) { i in  // a branch nobody has a promise for ends in a bud
+                Circle().fill(Color.wood).frame(width: 9, height: 9)
+                    .scaleEffect(out ? 1 : 0.01).animation(calm ? nil : .easeOut(duration: 0.3).delay(reach(spots[i]) + 0.3), value: out)
+                    .position(spots[i])
+            }
+            ForEach(Array(leaves.enumerated()), id: \.offset) { i, leaf in
+                leafView(leaf, index: i).position(spots[i])
+            }
+            ForEach(TreeLayout.flowers.indices, id: \.self) { i in
+                Flower(petals: .petal, open: flowering, delay: flowerDelay + Double(i) * 0.09, calm: calm).position(TreeLayout.flowers[i])
+            }
+        }
+    }
+
     /// The empty leaf stays put; a kept one unfurls over it from the end of its branch.
     private func leafView(_ leaf: Leaf, index: Int) -> some View {
         let full = grown[index] != nil, delay = grown[index] ?? 0
@@ -64,11 +85,13 @@ struct TreeView: View {
         let moves = full && !calm
         return ZStack {
             leafFace(leaf, full: false).scaleEffect(0.85)
+                .scaleEffect(out ? 1 : 0.05, anchor: stem).opacity(out ? 1 : 0)
+                .animation(calm ? nil : .easeOut(duration: 0.35).delay(reach(spots[index]) + 0.25), value: out)
             leafFace(leaf, full: true)
                 .scaleEffect(full || calm ? 1 : 0.05, anchor: stem)
-                .rotationEffect(.degrees(full || calm ? 0 : lean < -1 ? 50 : -50), anchor: stem)
+                .rotationEffect(.degrees(full || calm ? 0 : lean < -1 ? 35 : -35), anchor: stem)
                 .opacity(full ? 1 : 0)
-                .animation(moves ? .spring(duration: 0.6, bounce: 0.45).delay(delay) : .easeOut(duration: 0.3), value: full)
+                .animation(moves ? .spring(duration: 0.8, bounce: 0.28).delay(delay) : .easeOut(duration: 0.3), value: full)
         }
         .frame(width: size, height: size)
     }
@@ -76,7 +99,7 @@ struct TreeView: View {
     private func leafFace(_ leaf: Leaf, full: Bool) -> some View {
         ZStack {
             LeafShape().fill(full ? Color.leaf : .pale)
-            Text(leaf.letter).font(.custom("Figtree-Regular", fixedSize: 13)).foregroundStyle(full ? Color.onLeaf : .muted)
+            Text(leaf.letter).font(.custom("Figtree-Regular", fixedSize: size > 30 ? 12 : size > 25 ? 11 : 10)).foregroundStyle(full ? Color.onLeaf : .muted)
         }
     }
 
@@ -91,14 +114,14 @@ struct TreeView: View {
         let first = !planted
         planted = true
         let kept = leaves.indices.filter { leaves[$0].kept }
-        let new = kept.filter { grown[$0] == nil }
-        let wait = first ? 0 : 0.2, step = min(first ? 0.05 : 0.14, 1.2 / Double(max(new.count, 1)))  // big groups finish as fast as small ones
+        let new = kept.filter { grown[$0] == nil }.sorted { spots[$0].y > spots[$1].y }  // from the lowest branch up
+        let step = min(0.14, 1.2 / Double(max(new.count, 1)))  // big groups finish as fast as small ones
         var next = grown.filter { kept.contains($0.key) }
-        for (order, i) in new.enumerated() { next[i] = wait + Double(order) * step }
+        for (order, i) in new.enumerated() { next[i] = first ? reach(spots[i]) + 0.4 : 0.2 + Double(order) * step }
         grown = next
         guard bloomed != flowering else { return }
         if bloomed {
-            flowerDelay = new.isEmpty ? 0.1 : wait + Double(new.count - 1) * step + 0.5
+            flowerDelay = (new.compactMap { next[$0] }.max() ?? -0.4) + 0.5
             if !first || isNewBloom { drifts += 1 }
             if let bloomID { UserDefaults.standard.set(bloomID, forKey: "bloomSeen") }
         }

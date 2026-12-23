@@ -4,6 +4,28 @@ import SwiftUI
 struct OnboardingView: View {
     @Environment(Store.self) private var store
     @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var trail: (from: Int, to: Int)?  // the last two places, so pages know which way they came in
+
+    /// How far along this step is. Going back always lands on a smaller number.
+    private var place: Int {
+        let order = switch step {
+        case .welcome: 0
+        case .link: store.draft.written ? 5 : 1  // also opens from the group step
+        case .resolution: 2
+        case .promise: 3
+        case .group: 4
+        case .join: 6
+        case .sending: 7
+        case .share: 8
+        case .remind: 9
+        }
+        return order + store.draft.others.count * 10
+    }
+
+    private var way: Int {
+        guard let trail else { return 0 }
+        return place == trail.to ? (trail.to - trail.from).signum() : (place - trail.to).signum()
+    }
 
     private var step: Draft.Step {
         let step = store.draft.step
@@ -33,6 +55,9 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.page)
         .animation(calm ? nil : .snappy, value: step)
+        .environment(\.way, way)
+        .onAppear { if trail == nil { trail = (place, place) } }
+        .onChange(of: place) { old, new in trail = (old, new) }
         .task(id: store.draft.invite) { await store.lookUpInvite() }
     }
 
@@ -51,6 +76,16 @@ struct OnboardingView: View {
     }
 }
 
+/// 1 when the page was reached by going on, -1 by going back, 0 when it is the first one.
+private struct WayKey: EnvironmentKey { static let defaultValue = 0 }
+
+private extension EnvironmentValues {
+    var way: Int {
+        get { self[WayKey.self] }
+        set { self[WayKey.self] = newValue }
+    }
+}
+
 /// The frame every step shares: a way back, how far along you are, and the buttons, which stay above the keyboard.
 private struct Page<Content: View, Buttons: View>: View {
     let title: String
@@ -61,6 +96,9 @@ private struct Page<Content: View, Buttons: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
     @Environment(Store.self) private var store
+    @Environment(\.way) private var way
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var here = false
 
     private var count: Int { (store.signedIn ? store.canInvite : store.draft.invite == nil) ? 5 : 4 }  // only starters share the invite
 
@@ -75,6 +113,8 @@ private struct Page<Content: View, Buttons: View>: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .geometryGroup()  // rows that are still arriving slide along with the page
+            .offset(x: here || calm ? 0 : CGFloat(way) * 24)  // the page itself fades
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
@@ -83,6 +123,7 @@ private struct Page<Content: View, Buttons: View>: View {
             VStack(spacing: 4) { buttons }.padding(.horizontal, 24).padding(.vertical, 12).background(Color.page)
         }
         .background(Color.page)
+        .onAppear { withAnimation(.snappy(duration: 0.4)) { here = true } }
     }
 
     private var bar: some View {
@@ -94,9 +135,11 @@ private struct Page<Content: View, Buttons: View>: View {
                 .foregroundStyle(Color.ink).accessibilityLabel("Back").disabled(store.busy)
             }
             if let at {
+                let reached = here || calm ? at : at - way  // starts where the last page left it
                 HStack(spacing: 6) {
                     ForEach(1...count, id: \.self) { i in
-                        Capsule().fill(i <= at ? Color.leaf : .card).frame(height: 6)
+                        Rectangle().fill(Color.leaf).scaleEffect(x: i <= reached ? 1 : 0.001, anchor: .leading)
+                            .background(Color.card).clipShape(.capsule).frame(height: 6)
                     }
                 }
                 .padding(.leading, back == nil && goBack == nil ? 12 : 0)
@@ -163,17 +206,18 @@ private struct ResolutionPage: View {
             Field(label: "My resolution", prompt: "Read more books", text: $store.draft.resolution).submitLabel(.done)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Or try one of these").font(.body(13)).foregroundStyle(Color.muted)
-                ForEach(Self.ideas.filter { idea in !store.draft.others.contains { $0.text == idea } }, id: \.self) { idea in
+                ForEach(Array(ideas.enumerated()), id: \.element) { i, idea in
+                    let picked = store.draft.resolution == idea
                     Button { store.draft.resolution = idea } label: {
                         HStack(spacing: 12) {
-                            LeafShape().fill(store.draft.resolution == idea ? Color.leaf : .pale).frame(width: 14, height: 14)
+                            LeafShape().fill(picked ? Color.leaf : .pale).frame(width: 14, height: 14).pop(on: picked, by: picked ? 1.35 : 1)
                             Text(idea).font(.body(15)).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 16).frame(minHeight: 52).background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(store.draft.resolution == idea ? .isSelected : [])
+                    .buttonStyle(PressStyle()).arrive(i)
+                    .accessibilityAddTraits(picked ? .isSelected : [])
                 }
             }
         } buttons: {
@@ -185,6 +229,8 @@ private struct ResolutionPage: View {
             if another { Button("Skip this one") { store.draft.skipThis() }.buttonStyle(TextLink()) }
         }
     }
+
+    private var ideas: [String] { Self.ideas.filter { idea in !store.draft.others.contains { $0.text == idea } } }
 
     private var another: Bool { !store.draft.others.isEmpty }
 

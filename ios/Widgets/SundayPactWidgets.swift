@@ -119,8 +119,9 @@ struct StillTree: View {
         let layout = TreeLayout(count: leaves.count), spots = layout.spots, wood = Color.wood
         GeometryReader { space in
             ZStack {
-                layout.branches.stroke(wood, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                layout.trunk.stroke(wood, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                ForEach(spots.indices, id: \.self) { TreeLayout.branch(to: spots[$0]).stroke(wood, style: StrokeStyle(lineWidth: 4, lineCap: .round)) }
+                TreeLayout.trunk.stroke(wood, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                TreeLayout.ground.stroke(wood, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 ForEach(spots.indices, id: \.self) { i in
                     if i >= leaves.count {
                         Circle().fill(wood).frame(width: 14, height: 14).position(spots[i])

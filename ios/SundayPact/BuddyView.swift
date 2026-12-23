@@ -4,6 +4,7 @@ struct BuddyView: View {
     let state: PactState
     let openWeek: () -> Void
     @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var calm
     @State private var message = "Hey, no pressure, just checking in. How did this week go? Even “it didn’t” counts as posting."
 
     private var buddy: Person? { state.round?.people.first { $0.id == state.round?.buddy?.id } }
@@ -24,6 +25,7 @@ struct BuddyView: View {
                 }
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            .animation(calm ? nil : Motion.settle, value: sent)
         }
         .refreshable { await store.load() }
         .scrollDismissesKeyboard(.interactively)
@@ -35,7 +37,7 @@ struct BuddyView: View {
         return HStack(spacing: 14) {
             Text("\(run)").font(.title(18)).contentTransition(.numericText())
                 .frame(width: 48, height: 48).foregroundStyle(run > 0 ? Color.onLeaf : .ink)
-                .background(run > 0 ? Color.leaf : .pale, in: LeafShape())
+                .background(run > 0 ? Color.leaf : .pale, in: LeafShape()).pop(on: run)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your streak with \(buddy.name)").font(.strong(15))
                 Text(run == 0 ? "Both post this week to start one." : run == 1 ? "You both posted. Keep it going." : "You both posted \(run) times in a row.")
@@ -58,10 +60,11 @@ struct BuddyView: View {
             Spacer()
             if let member = state.members.first(where: { $0.id == buddy.id }) { PersonMenu(member: member).padding(.trailing, -12) }
         }
-        pairStreak(buddy)
+        .arrive()
+        pairStreak(buddy).arrive(1)
         Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(21)).accessibilityAddTraits(.isHeader)
         VStack(spacing: 0) {
-            ForEach(Array(buddy.promises.enumerated()), id: \.offset) { _, promise in
+            ForEach(Array(buddy.promises.enumerated()), id: \.offset) { i, promise in
                 Divider().overlay(Color.line)
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -72,7 +75,7 @@ struct BuddyView: View {
                     Text(promise.kept == nil ? (buddy.posted ? "Hidden" : "No update") : promise.kept == true ? "Kept" : "Not this week")
                         .font(.body(14)).foregroundStyle(promise.kept == true ? Color.leaf : .muted)
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 12).arrive(i + 2)
             }
             Divider().overlay(Color.line)
         }
@@ -91,6 +94,7 @@ struct BuddyView: View {
             Button("See the group’s week", action: openWeek).buttonStyle(MainButton())
         } else if let sent {
             Text(sent).padding(14).background(Color.card, in: .rect(cornerRadius: Corner.block)).frame(maxWidth: .infinity, alignment: .trailing)
+                .transition(.offset(x: 24).combined(with: .opacity))
             Text("\(buddy.name) sees this when they open the app. A text gets there faster.").font(.body(14)).foregroundStyle(Color.muted)
             ShareLink(item: sent) { Text("Text it too") }.buttonStyle(MainButton())
         } else {

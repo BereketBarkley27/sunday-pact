@@ -10,6 +10,8 @@ struct YouView: View {
     @State private var path: [Place] = Launch.opens("settings") ? [.settings] : []
     @State private var adding = Launch.opens("add")
     @State private var badge: Badge?
+    @State private var badgesIn = false
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     private var badges: [Badge] { state.badges.all }
 
@@ -26,15 +28,15 @@ struct YouView: View {
                             }
                             .padding(.trailing, -10).accessibilityLabel("Settings")
                         }
-                        if posted { stats } else { waiting }
+                        if posted { stats } else { waiting.arrive() }
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Resolutions").font(.title(18)).accessibilityAddTraits(.isHeader)
                         if state.goals.isEmpty {
                             Text("Bring up to three things you want this year. Each one gets a small promise you can keep even in a busy week.").font(.body(14)).foregroundStyle(Color.muted)
                         }
-                        ForEach(state.goals) { goal in
-                            Button { path = [.goal(goal.id)] } label: { GoalCard(goal: goal, year: state.year, today: state.today) }.buttonStyle(.plain)
+                        ForEach(Array(state.goals.enumerated()), id: \.element.id) { i, goal in
+                            Button { path = [.goal(goal.id)] } label: { GoalCard(goal: goal, year: state.year, today: state.today) }.buttonStyle(PressStyle()).arrive(i + 2)
                         }
                         if state.goals.count < 3 {
                             Button { adding = true } label: {
@@ -82,7 +84,7 @@ struct YouView: View {
                 Text("\(badges.filter(\.earned).count) of \(badges.count)").font(.body(13)).foregroundStyle(Color.muted)
             }
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: 3), spacing: 20) {
-                ForEach(badges) { one in
+                ForEach(Array(badges.enumerated()), id: \.element.id) { i, one in
                     Button { badge = one } label: {
                         VStack(spacing: 8) {
                             BadgeIcon(badge: one, size: 54)
@@ -90,7 +92,10 @@ struct YouView: View {
                         }
                         .frame(maxWidth: .infinity).contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityValue(one.earned ? "Earned" : "Not earned yet")
+                    .buttonStyle(PressStyle()).accessibilityValue(one.earned ? "Earned" : "Not earned yet")
+                    .opacity(badgesIn || calm ? 1 : 0).offset(y: badgesIn || calm ? 0 : 10)
+                    .animation(calm ? nil : Motion.settle.delay(Double(min(i, 8)) * 0.04), value: badgesIn)
+                    .onAppear { badgesIn = true }  // kept here, so a badge doesn't arrive again on each scroll
                 }
             }
         }
@@ -119,9 +124,9 @@ struct YouView: View {
         var run = 0, best = 0
         for posted in weeks { run = posted ? run + 1 : 0; best = max(best, run) }
         return HStack(spacing: 8) {
-            Stat(value: "\(state.goals.map(\.kept).reduce(0, +))", label: "leaves grown")
-            Stat(value: "\(active)", label: active == 1 ? "day marked" : "days marked")
-            Stat(value: "\(best)", label: best == 1 ? "Sunday in a row" : "Sundays in a row")
+            Stat(value: "\(state.goals.map(\.kept).reduce(0, +))", label: "leaves grown").arrive()
+            Stat(value: "\(active)", label: active == 1 ? "day marked" : "days marked").arrive(1)
+            Stat(value: "\(best)", label: best == 1 ? "Sunday in a row" : "Sundays in a row").arrive(2)
         }
     }
 }

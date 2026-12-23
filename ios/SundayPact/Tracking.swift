@@ -7,6 +7,8 @@ struct PromiseDays: View {
     let today: String
     @AppStorage(DayMarks.place) private var saved = Data()
     @State private var looking = false
+    @Environment(\.accessibilityReduceMotion) private var calm
+    private static let bounce: AnyTransition = .scale(scale: 0.4).combined(with: .opacity).animation(.spring(duration: 0.45, bounce: 0.5))
 
     var body: some View {
         let marks = DayMarks(saved), days = sunday.map(Day.week) ?? [], done = days.filter { marks.has(goal.id, $0) }.count
@@ -23,17 +25,18 @@ struct PromiseDays: View {
                     if !days.isEmpty {
                         if reached {
                             Label("Done", systemImage: "checkmark").font(.body(13)).foregroundStyle(Color.leaf)
+                                .transition(calm ? .opacity : Self.bounce)
                         } else if let target {
-                            Text("\(done) of \(target)").font(.body(13)).foregroundStyle(done > 0 ? Color.leaf : .muted)
+                            Text("\(done) of \(target)").font(.body(13)).foregroundStyle(done > 0 ? Color.leaf : .muted).contentTransition(.numericText())
                         } else if done > 0 {
-                            Text(done == 1 ? "1 day" : "\(done) days").font(.body(13)).foregroundStyle(Color.leaf)
+                            Text(done == 1 ? "1 day" : "\(done) days").font(.body(13)).foregroundStyle(Color.leaf).contentTransition(.numericText())
                         }
                     }
                     Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(Color.muted).accessibilityHidden(true)
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityHint("Shows the days you marked")
+            .buttonStyle(PressStyle()).accessibilityHint("Shows the days you marked")
             if !days.isEmpty {
                 if let target, target > 1 { ProgressLine(part: Double(done) / Double(target)) }
                 HStack(spacing: 0) {
@@ -46,7 +49,7 @@ struct PromiseDays: View {
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
-        .animation(.snappy, value: done)
+        .animation(calm ? nil : .snappy, value: done)
         .sheet(isPresented: $looking) {
             Popup {
                 VStack(alignment: .leading, spacing: 2) {
@@ -62,15 +65,18 @@ struct PromiseDays: View {
 /// How far along something is.
 struct ProgressLine: View {
     let part: Double
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         GeometryReader { space in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.well)
-                Capsule().fill(Color.leaf).frame(width: space.size.width * min(max(part, 0), 1))
+                Capsule().fill(Color.leaf).frame(width: space.size.width * (shown || calm ? min(max(part, 0), 1) : 0))
             }
         }
         .frame(height: 6).accessibilityHidden(true)
+        .onAppear { withAnimation(.smooth(duration: 0.5).delay(0.15)) { shown = true } }
     }
 }
 
@@ -80,15 +86,18 @@ private struct DayLeaf: View {
     let on: Bool
     let today: String
     let tap: () -> Void
+    @State private var marked = 0  // goes up each time the day is marked, and not when it is cleared
 
     var body: some View {
         Button(action: tap) {
             Text(label).font(.custom("Figtree-Regular", fixedSize: 13)).foregroundStyle(on ? Color.onLeaf : .muted)
                 .frame(width: 34, height: 34).background(on ? Color.leaf : day > today ? .clear : .well, in: LeafShape())
                 .overlay { if day == today && !on { LeafShape().strokeBorder(Color.wood, lineWidth: 1.5) } }
+                .animation(.easeOut(duration: 0.2), value: on).pop(on: marked)
                 .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).disabled(day > today)
+        .onChange(of: on) { _, now in if now { marked += 1 } }
         .accessibilityLabel(Day.long(day)).accessibilityValue(on ? "Done" : "Not marked")
     }
 }
@@ -99,6 +108,8 @@ struct MonthCard: View {
     let today: String
     @AppStorage(DayMarks.place) private var saved = Data()
     @State private var back = 0  // months before this one
+    @State private var side: CGFloat = 0  // where the next month comes in from
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     private var month: String {
         let year = Int(today.prefix(4)) ?? 2027, n = (Int(today.dropFirst(5).prefix(2)) ?? 1) - 1 - back + 24
@@ -111,20 +122,28 @@ struct MonthCard: View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Day.month(month)).font(.title(16)).accessibilityAddTraits(.isHeader)
-                    Text(done == 0 ? "Tap a day you did something" : done == 1 ? "1 day" : "\(done) days").font(.body(13)).foregroundStyle(done > 0 ? Color.leaf : .muted)
+                    if done == 0 {
+                        Text("Tap a day you did something").font(.body(13)).foregroundStyle(Color.muted)
+                    } else {
+                        Text(done == 1 ? "1 day" : "\(done) days").font(.body(13)).foregroundStyle(Color.leaf).contentTransition(.numericText())
+                    }
                 }
+                .animation(calm ? nil : .snappy, value: done)
                 Spacer()
-                arrow("chevron.left", "Month before", off: back >= 11) { back += 1 }
-                arrow("chevron.right", "Month after", off: back == 0) { back -= 1 }
+                arrow("chevron.left", "Month before", off: back >= 11) { turn(1) }
+                arrow("chevron.right", "Month after", off: back == 0) { turn(-1) }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(spacing: 0), count: 7), spacing: 0) {
-                ForEach(Array(Day.week(ending: "2027-01-03").enumerated()), id: \.offset) { _, day in
-                    Text(Day.letter(day)).font(.custom("Figtree-Regular", fixedSize: 11)).foregroundStyle(Color.muted).accessibilityHidden(true)
+            ZStack(alignment: .top) {
+                LazyVGrid(columns: Array(repeating: GridItem(spacing: 0), count: 7), spacing: 0) {
+                    ForEach(Array(Day.week(ending: "2027-01-03").enumerated()), id: \.offset) { _, day in
+                        Text(Day.letter(day)).font(.custom("Figtree-Regular", fixedSize: 11)).foregroundStyle(Color.muted).accessibilityHidden(true)
+                    }
+                    ForEach(0..<grid.blanks, id: \.self) { _ in Color.clear.frame(height: 44) }
+                    ForEach(grid.days, id: \.self) { day in
+                        DayLeaf(day: day, label: String(Int(day.suffix(2)) ?? 0), on: marks.has(goal.id, day), today: today) { saved = marks.toggled(goal.id, day) }
+                    }
                 }
-                ForEach(0..<grid.blanks, id: \.self) { _ in Color.clear.frame(height: 44) }
-                ForEach(grid.days, id: \.self) { day in
-                    DayLeaf(day: day, label: String(Int(day.suffix(2)) ?? 0), on: marks.has(goal.id, day), today: today) { saved = marks.toggled(goal.id, day) }
-                }
+                .id(month).transition(.asymmetric(insertion: .offset(x: side).combined(with: .opacity), removal: .opacity))
             }
             .sensoryFeedback(.selection, trigger: done)
             HStack {
@@ -135,6 +154,13 @@ struct MonthCard: View {
             .font(.body(13)).padding(.top, 4)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
+    }
+
+    private func turn(_ months: Int) {
+        withAnimation(calm ? nil : .snappy(duration: 0.3)) {
+            side = months > 0 ? -16 : 16
+            back += months
+        }
     }
 
     private func weeks(_ marks: DayMarks) -> String {
@@ -156,6 +182,8 @@ struct RecentDays: View {
     let today: String
     let start: () -> Void  // where to mark the first day
     @AppStorage(DayMarks.place) private var saved = Data()
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         let marks = DayMarks(saved), ids = goals.map(\.id)
@@ -169,11 +197,13 @@ struct RecentDays: View {
                 Text("Last five weeks").font(.body(13)).foregroundStyle(Color.muted)
             }
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 6), count: 7), spacing: 6) {
-                ForEach(days, id: \.self) { day in
+                ForEach(Array(days.enumerated()), id: \.element) { i, day in
                     let n = marks.count(on: day, ids)
                     LeafShape().fill(n == 0 ? Color.well : n == 1 && ids.count > 1 ? .wood : .leaf)
                         .overlay { if day == today { LeafShape().strokeBorder(n == 0 ? Color.wood : .ink, lineWidth: 1.5) } }
-                        .opacity(day > today ? 0.4 : 1).frame(width: 24, height: 24).frame(maxWidth: .infinity)
+                        .opacity(!shown && !calm ? 0 : day > today ? 0.4 : 1).frame(width: 24, height: 24).frame(maxWidth: .infinity)
+                        .animation(calm ? nil : .easeOut(duration: 0.25).delay(Double(i) * 0.01), value: shown)
+                        .onAppear { shown = true }
                 }
             }
             if total == 0 {

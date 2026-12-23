@@ -5,17 +5,24 @@ struct WeekScene: View {
     let days: Int
     let flowering: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var awake = false  // on screen, so the plant sways and the sun breathes
     private static let canvas = CGSize(width: 320, height: 156)
+    private var sways: Bool { awake && !calm }
 
     var body: some View {
         GeometryReader { space in
             let scale = space.size.width / Self.canvas.width
             ZStack {
-                Circle().fill(Color.sun).opacity(0.35).frame(width: 66, height: 66).position(x: 256, y: 50)
+                Circle().fill(Color.sun).opacity(0.35).frame(width: 66, height: 66)
+                    .animation(sways ? Animation.easeInOut(duration: 4).repeatForever() : nil) { $0.scaleEffect(sways ? 1.12 : 1) }
+                    .position(x: 256, y: 50)
                 Circle().fill(Color.sun).frame(width: 42, height: 42).position(x: 256, y: 50)
                 Ellipse().fill(Color.hill).opacity(0.55).frame(width: 330, height: 120).position(x: 270, y: 166)
                 Ellipse().fill(Color.hill).frame(width: 420, height: 100).position(x: 120, y: 176)
                 plant
+                    .animation(sways ? Animation.easeInOut(duration: 3).repeatForever() : nil) {
+                        $0.rotationEffect(.degrees(calm ? 0 : sways ? 1.5 : -1.5), anchor: UnitPoint(x: 0.5, y: 136 / 156))
+                    }
             }
             .frame(width: Self.canvas.width, height: Self.canvas.height)
             .scaleEffect(scale, anchor: .topLeading)
@@ -25,6 +32,8 @@ struct WeekScene: View {
         .animation(calm ? nil : .spring(duration: 0.6, bounce: 0.35), value: days)
         .animation(calm ? nil : .spring(duration: 0.6, bounce: 0.45), value: flowering)
         .accessibilityHidden(true)
+        .onAppear { awake = true }
+        .onDisappear { awake = false }
     }
 
     private var plant: some View {

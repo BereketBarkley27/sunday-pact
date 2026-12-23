@@ -21,12 +21,17 @@ struct IconLine: View {
 /// How a tree grows, in three lines.
 struct TreeLines: View {
     let state: PactState
+    var arrives = false  // one after another, after a title
 
     var body: some View {
-        IconLine(icon: "leaf.fill", title: "Every promise is a leaf", text: "It fills in when someone keeps theirs.")
-        IconLine(icon: "eye.slash", title: "Results stay hidden", text: "You see everyone’s week once you post yours.")
-        IconLine(icon: "camera.macro", title: "Enough leaves and it blooms",
-                 text: state.round.map { "This week you need \($0.target) of \($0.total)." } ?? "Your first check in is \(Day.long(state.next)).")
+        line(1, IconLine(icon: "leaf.fill", title: "Every promise is a leaf", text: "It fills in when someone keeps theirs."))
+        line(2, IconLine(icon: "eye.slash", title: "Results stay hidden", text: "You see everyone’s week once you post yours."))
+        line(3, IconLine(icon: "camera.macro", title: "Enough leaves and it blooms",
+                         text: state.round.map { "This week you need \($0.target) of \($0.total)." } ?? "Your first check in is \(Day.long(state.next))."))
+    }
+
+    @ViewBuilder private func line(_ order: Int, _ line: IconLine) -> some View {
+        if arrives { line.arrive(order) } else { line }
     }
 }
 
@@ -75,7 +80,7 @@ struct FirstSteps: View {
                         Divider().overlay(Color.line)
                         Button { remind() } label: { line("Set a Sunday reminder", "So the week doesn’t slip by", reminding) }.allowsHitTesting(!reminding)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .padding(.horizontal, 16).background(Color.card, in: .rect(cornerRadius: Corner.block))
                 }
             }
@@ -102,7 +107,7 @@ struct FirstSteps: View {
                 LeafShape().fill(done ? Color.leaf : .well)
                 if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.onLeaf) }
             }
-            .frame(width: 26, height: 26).accessibilityHidden(true)
+            .frame(width: 26, height: 26).pop(on: done, by: done ? 1.25 : 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(done ? Color.muted : .ink)
                 if !done { Text(text).font(.body(13)).foregroundStyle(Color.muted) }

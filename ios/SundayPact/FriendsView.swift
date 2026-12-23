@@ -54,7 +54,7 @@ struct FriendsView: View {
                     Spacer(minLength: 0)
                     if run > 0 {
                         VStack(spacing: 2) {
-                            Text("\(run)").font(.title(16)).foregroundStyle(Color.onLeaf).frame(width: 38, height: 38).background(Color.leaf, in: LeafShape())
+                            Text("\(run)").font(.title(16)).foregroundStyle(Color.onLeaf).frame(width: 38, height: 38).background(Color.leaf, in: LeafShape()).pop(on: run)
                             Text("streak").font(.body(12)).foregroundStyle(Color.muted)
                         }
                         .accessibilityElement(children: .ignore).accessibilityLabel("Streak of \(run)")
@@ -63,7 +63,7 @@ struct FriendsView: View {
                 }
                 .padding(18).background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle()).arrive()
         } else if others.isEmpty {
             VStack(spacing: 18) {
                 HStack(spacing: 10) {
@@ -80,19 +80,19 @@ struct FriendsView: View {
                 .multilineTextAlignment(.center)
                 if let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
             }
-            .padding(20).padding(.top, 6).frame(maxWidth: .infinity).background(Color.card, in: .rect(cornerRadius: Corner.block))
+            .padding(20).padding(.top, 6).frame(maxWidth: .infinity).background(Color.card, in: .rect(cornerRadius: Corner.block)).arrive()
             VStack(alignment: .leading, spacing: 16) {
                 Text("What you do together").font(.title(18)).accessibilityAddTraits(.isHeader)
-                IconLine(icon: "person.2", title: "Get a buddy", text: "A new one each Sunday. You check on each other.")
-                IconLine(icon: "heart", title: "Root for each other", text: "One tap before Sunday, a cheer after.")
-                IconLine(icon: "bolt", title: "Send a dare", text: "Something small and fun. They can say no.")
+                IconLine(icon: "person.2", title: "Get a buddy", text: "A new one each Sunday. You check on each other.").arrive(1)
+                IconLine(icon: "heart", title: "Root for each other", text: "One tap before Sunday, a cheer after.").arrive(2)
+                IconLine(icon: "bolt", title: "Send a dare", text: "Something small and fun. They can say no.").arrive(3)
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Buddies start on Sunday").font(.title(18))
                 Text("Each Sunday you get one friend to check on, and one checks on you.").font(.body(14)).foregroundStyle(Color.muted)
             }
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block)).arrive()
         }
     }
 
@@ -106,8 +106,11 @@ struct FriendsView: View {
             if state.boosts.open { Text("Tap a heart to root for someone before Sunday.").font(.body(13)).foregroundStyle(Color.muted) }
             VStack(spacing: 0) {
                 ForEach(Array(others.enumerated()), id: \.element.id) { i, member in
-                    if i > 0 { Divider().overlay(Color.line) }
-                    row(member)
+                    VStack(spacing: 0) {
+                        if i > 0 { Divider().overlay(Color.line) }
+                        row(member)
+                    }
+                    .arrive(i + 1)
                 }
             }
         }
@@ -127,7 +130,7 @@ struct FriendsView: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityHint("Shows more about \(member.name)")
+            .buttonStyle(PressStyle()).accessibilityHint("Shows more about \(member.name)")
             if state.boosts.open && !member.blocked {
                 Button { Task { await store.change(.boost(member.id)) } } label: {
                     Image(systemName: rooted ? "heart.fill" : "heart").font(.system(size: 18)).foregroundStyle(rooted ? Color.leaf : .muted)
@@ -153,7 +156,7 @@ struct FriendsView: View {
     private var dares: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Dares you sent").font(.title(18)).accessibilityAddTraits(.isHeader)
-            ForEach(sent) { DareCard(dare: $0) }
+            ForEach(sent) { DareCard(dare: $0).arrive(others.count + 1) }
         }
     }
 

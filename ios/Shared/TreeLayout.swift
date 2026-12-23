@@ -7,7 +7,7 @@ struct TreeLayout {
         (155, 30), (104, 50), (206, 50), (60, 80), (155, 84), (250, 80), (26, 118), (98, 112), (212, 112), (284, 118), (62, 154), (248, 154),
     ].map { CGPoint(x: $0.0, y: $0.1) }
     static let flowers: [CGPoint] = [
-        (130, 20), (232, 40), (80, 66), (128, 98), (270, 98), (36, 92), (182, 66),
+        (134, 22), (229, 42), (77, 68), (132, 96), (272, 101), (35, 96), (178, 69),
     ].map { CGPoint(x: $0.0, y: $0.1) }
 
     let count: Int
@@ -20,21 +20,17 @@ struct TreeLayout {
         }
     }
 
-    var leafSize: CGFloat { count <= 12 ? 40 : count <= 20 ? 32 : 26 }
+    var leafSize: CGFloat { count <= 12 ? 32 : count <= 20 ? 27 : 23 }
 
-    var trunk: Path {
-        Path { p in
-            p.move(to: CGPoint(x: 155, y: 222)); p.addLine(to: CGPoint(x: 155, y: 40))
-            p.move(to: CGPoint(x: 105, y: 223)); p.addLine(to: CGPoint(x: 205, y: 223))
-        }
-    }
+    static let ground = Path { p in p.move(to: CGPoint(x: 105, y: 223)); p.addLine(to: CGPoint(x: 205, y: 223)) }
+    static let trunk = Path { p in p.move(to: CGPoint(x: 155, y: 222)); p.addLine(to: CGPoint(x: 155, y: 40)) }
 
-    var branches: Path {
+    /// From the trunk out to one leaf. Leaves right above the trunk have none.
+    static func branch(to spot: CGPoint) -> Path {
         Path { p in
-            for s in spots where abs(s.x - 155) > 1 {
-                p.move(to: CGPoint(x: 155, y: min(212, s.y + 62)))
-                p.addQuadCurve(to: s, control: CGPoint(x: (155 + s.x) / 2, y: min(208, s.y + 48)))
-            }
+            guard abs(spot.x - 155) > 1 else { return }
+            p.move(to: CGPoint(x: 155, y: min(212, spot.y + 62)))
+            p.addQuadCurve(to: spot, control: CGPoint(x: (155 + spot.x) / 2, y: min(208, spot.y + 48)))
         }
     }
 }

@@ -36,6 +36,7 @@ struct GoalPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var weekly = ""
     @State private var confirming = false
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     private var goal: Goal? { store.state?.goals.first { $0.id == id } }
 
@@ -51,8 +52,8 @@ struct GoalPage: View {
                     MonthCard(goal: goal, today: state.today)
                     VStack(alignment: .leading, spacing: 10) {
                         Field(label: "Each week I promise", text: $weekly)
-                        if weekly.trimmed != goal.weekly && !weekly.trimmed.isEmpty {
-                            Button("Save promise") { edit(.editGoal(id, weekly: weekly.trimmed)) }.buttonStyle(ChoiceButton(picked: true)).disabled(store.busy)
+                        if changed(goal) {
+                            Button("Save promise") { edit(.editGoal(id, weekly: weekly.trimmed)) }.buttonStyle(ChoiceButton(picked: true)).disabled(store.busy).transition(.opacity)
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -65,6 +66,7 @@ struct GoalPage: View {
                     }
                 }
                 .padding(20)
+                .animation(calm ? nil : .snappy, value: changed(goal))
                 .onChange(of: goal.weekly, initial: true) { _, new in weekly = new }
             }
         }
@@ -76,6 +78,8 @@ struct GoalPage: View {
             Button("Remove", role: .destructive) { edit(.editGoal(id, status: "dropped")) }
         }
     }
+
+    private func changed(_ goal: Goal) -> Bool { weekly.trimmed != goal.weekly && !weekly.trimmed.isEmpty }
 
     private func advice(_ goal: Goal) -> String {
         switch goal.shape {

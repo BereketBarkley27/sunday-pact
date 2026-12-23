@@ -41,8 +41,8 @@ struct TreePopup: View {
 
     var body: some View {
         Popup {
-            Text("How your tree grows").font(.title(21)).accessibilityAddTraits(.isHeader)
-            TreeLines(state: state)
+            Text("How your tree grows").font(.title(21)).accessibilityAddTraits(.isHeader).arrive()
+            TreeLines(state: state, arrives: true)
         }
     }
 }
@@ -50,17 +50,19 @@ struct TreePopup: View {
 struct BadgePopup: View {
     let badge: Badge
     @Environment(\.dismiss) private var dismiss
+    @State private var here = false
 
     var body: some View {
         Popup {
             VStack(spacing: 6) {
-                BadgeIcon(badge: badge, size: 84).padding(.bottom, 10)
+                BadgeIcon(badge: badge, size: 84).pop(on: here).padding(.bottom, 10)
                 Text(badge.name).font(.title(21))
                 Text(badge.earned ? badge.done : "\(badge.how) to earn this one.").foregroundStyle(Color.muted)
             }
-            .multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            Button("Done") { dismiss() }.buttonStyle(ChoiceButton())
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity).arrive()
+            Button("Done") { dismiss() }.buttonStyle(ChoiceButton()).arrive(1)
         }
+        .onAppear { here = true }
     }
 }
 
@@ -96,6 +98,7 @@ struct FriendPopup: View {
                     Spacer()
                     if !mine { PersonMenu(member: member, canRemove: state.me.creator).padding(.trailing, -12) }
                 }
+                .arrive()
                 VStack(alignment: .leading, spacing: 10) {
                     if member.blocked {
                         Text("Blocked. You won’t see each other’s words.").foregroundStyle(Color.muted)
@@ -106,7 +109,7 @@ struct FriendPopup: View {
                         Text(status(person, mine: mine)).foregroundStyle(Color.muted)
                     }
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block)).arrive(1)
                 if !mine && !member.blocked { actions(state, member) }
             }
         }
@@ -133,6 +136,7 @@ struct FriendPopup: View {
                 }
                 if state.canDare(id) { Button("Send a dare") { daring = true }.buttonStyle(ChoiceButton()) }
             }
+            .arrive(2)
         }
     }
 }
@@ -162,9 +166,9 @@ struct DarePopup: View {
     var body: some View {
         let name = store.state?.members.first { $0.id == id }?.name ?? "your friend"
         Popup {
-            Text("Dare \(name)").font(.title(21)).accessibilityAddTraits(.isHeader)
+            Text("Dare \(name)").font(.title(21)).accessibilityAddTraits(.isHeader).arrive()
             VStack(spacing: 8) {
-                ForEach(Self.ideas, id: \.self) { idea in
+                ForEach(Array(Self.ideas.enumerated()), id: \.element) { i, idea in
                     Button { text = idea } label: {
                         HStack {
                             Text(idea).multilineTextAlignment(.leading)
@@ -174,14 +178,14 @@ struct DarePopup: View {
                         .font(.body(14)).padding(.horizontal, 14).frame(minHeight: 46)
                         .background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityAddTraits(text == idea ? .isSelected : [])
+                    .buttonStyle(PressStyle()).arrive(i + 1).accessibilityAddTraits(text == idea ? .isSelected : [])
                 }
             }
-            Field(label: "Or write your own", text: $text, limit: 120, lines: 2)
+            Field(label: "Or write your own", text: $text, limit: 120, lines: 2).arrive(4)
             Button("Send the dare") {
                 Task { if await store.change(.dare(to: id, text: text.trimmed)) { dismiss() } }
             }
-            .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy)
+            .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy).arrive(5)
         }
     }
 }
@@ -215,13 +219,13 @@ struct NewGoalPopup: View {
 
     var body: some View {
         Popup {
-            Text("New resolution").font(.title(21)).accessibilityAddTraits(.isHeader)
-            Field(label: "This year I want to", prompt: "Stop scrolling in bed", text: $text)
-            Field(label: "Each week I promise", prompt: "Leave my phone in the kitchen", text: $weekly)
+            Text("New resolution").font(.title(21)).accessibilityAddTraits(.isHeader).arrive()
+            Field(label: "This year I want to", prompt: "Stop scrolling in bed", text: $text).arrive(1)
+            Field(label: "Each week I promise", prompt: "Leave my phone in the kitchen", text: $weekly).arrive(2)
             Button("Add it") {
                 Task { if await store.change(.addGoal(text: text.trimmed, weekly: weekly.trimmed.isEmpty ? nil : weekly.trimmed)) { dismiss() } }
             }
-            .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy)
+            .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy).arrive(3)
         }
     }
 }
@@ -249,8 +253,8 @@ struct GroupPage: View {
                         .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
                     }
                     VStack(spacing: 0) {
-                        ForEach(state.members) { member in
-                            Button { friend = member } label: { row(member, state) }.buttonStyle(.plain)
+                        ForEach(Array(state.members.enumerated()), id: \.element.id) { i, member in
+                            Button { friend = member } label: { row(member, state) }.buttonStyle(PressStyle()).arrive(i)
                         }
                     }
                     if !state.group.full, let url = store.inviteURL {
