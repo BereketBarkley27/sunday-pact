@@ -52,6 +52,13 @@ Run `ios/screenshots.sh`. It saves them in `shots/` (not on GitHub).
 5. `12-you` Your year
 6. `27-dark-tree` Dark mode
 
+## Header and search pictures
+
+Both show the icon's sprout, sun and hill. They appear on iOS 27 and later.
+
+- **Header:** 3840 x 1646, no words.
+- **Search results:** 3840 x 2560, "Small promises, kept together". It takes the place of the screenshots in search.
+
 ## Price, age rating and privacy answers
 
 - **Price:** free. Every country except mainland China, which asks for extra paperwork. iPhone only, not Mac or Vision Pro.
@@ -63,4 +70,3 @@ Run `ios/screenshots.sh`. It saves them in `shots/` (not on GitHub).
 - A public contact email on the privacy and rules pages
 - A name, phone number and email for the reviewer
 - The app tried on two real phones with a TestFlight build (the CloudKit schema is in Production since 2026-12-23), and the `owner` role given to your account there
-- A build uploaded from Xcode
