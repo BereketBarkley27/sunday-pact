@@ -1,6 +1,6 @@
 # App Store listing
 
-This is filled in on App Store Connect as a draft. Nothing is submitted yet. Limits are Apple's: name and subtitle 30 characters, promotional text 170, keywords 100, description 4,000.
+This is what App Store Connect has. Version 1.0 (build 4) was submitted for review on 2026-12-23 and is set to be released by hand once approved. Limits are Apple's: name and subtitle 30 characters, promotional text 170, keywords 100, description 4,000.
 
 **Name:** New Year, New Me
 
@@ -65,6 +65,6 @@ Both show the icon's sprout, sun and hill. They appear on iOS 27 and later.
 - **Age rating:** 13+. Apple's questions work out to 4+; it is raised because the privacy page says the app is not for children under 13. Yes to user-generated content and to messaging; no or none to everything else. Social media is no, since groups are private, by invitation and at most ten people.
 - **Privacy:** the only data we can read is in a report. Name, emails or text messages (notes between friends), other user content and user ID. All linked to the person, all for app functionality, none for tracking. `PrivacyInfo.xcprivacy` says the same.
 
-## Still needed before submitting
+## Still to do
 
 - The app tried on two real phones with a TestFlight build (the CloudKit schema is in Production since 2026-12-23), and the `owner` role given to your account there
