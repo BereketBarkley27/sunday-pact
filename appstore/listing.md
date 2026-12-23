@@ -33,27 +33,28 @@ WHEN LIFE HAPPENS
 
 YOUR YEAR
 • Every Sunday of your year on one page, seen only by you
+• Mark the days you did something, kept only on your phone
 • A short look back each month
 • Badges, dares and a little cheering on between Sundays
 • Widgets for your tree and the days until Sunday
 • Light and dark looks
 
-Sunday Pact has no ads and does not track you.
+Sunday Pact has no ads and does not track you. Groups are shared through iCloud, so everyone needs to be signed in to iCloud on their iPhone.
 
 ## Screenshots, in order
 
 Run `ios/screenshots.sh`. It saves them in `shots/` (not on GitHub).
 
 1. `6-bloom` The tree in bloom
-2. `3-sunday` Results hidden until you post
-3. `16-year` Your year of Sundays
-4. `19-friend` A friend’s week
-5. `15-streak` Your buddy
-6. `23-dark-week` Dark mode
+2. `3-sunday` Your one next step
+3. `4-midweek` Marking the days you did something
+4. `9-friends` Your friends and your buddy
+5. `12-you` Your year
+6. `27-dark-tree` Dark mode
 
 ## Still needed before submitting
 
-- A live server, its address in `API_BASE_URL`, and the privacy and rules pages online
-- A public contact email
+- iCloud tried on two real phones, and the schema deployed to Production
+- The privacy and rules pages online, with a public contact email
 - Price, countries, age rating, privacy answers and a contact for the reviewer
-- A demo group the reviewer can join
+- A group the reviewer can join

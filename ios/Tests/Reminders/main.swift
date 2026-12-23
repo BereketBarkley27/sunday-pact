@@ -1,5 +1,5 @@
 // Checks the reminder plan without a phone:
-// swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/main.swift -o build/plan && build/plan
+// swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/Reminders/main.swift -o build/plan && build/plan
 import Foundation
 
 var calendar = Calendar(identifier: .gregorian)

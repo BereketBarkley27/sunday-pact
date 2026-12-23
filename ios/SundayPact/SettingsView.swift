@@ -40,9 +40,9 @@ struct SettingsView: View {
                     }
                 }
                 section("About") {
-                    link("Group rules", "/rules")
-                    link("Privacy", "/privacy")
-                    link("Contact", "/rules#contact")
+                    link("Group rules", "rules.html")
+                    link("Privacy", "privacy.html")
+                    link("Contact", "rules.html#contact")
                 }
                 Button("Leave group and delete my data") { leaving = true }.buttonStyle(TextLink(color: .muted)).frame(maxWidth: .infinity)
             }
@@ -60,7 +60,7 @@ struct SettingsView: View {
         .confirmationDialog("Leave \(store.state?.group.name ?? "the group")?", isPresented: $leaving, titleVisibility: .visible) {
             Button("Leave and delete my data", role: .destructive) { Task { await store.leave() } }
         } message: {
-            Text("This deletes your resolutions, notes and replies. It can’t be undone.")
+            Text("This deletes your resolutions, notes and replies. It can’t be undone." + (store.keepsSpace ? " The group carries on for your friends, kept in your iCloud." : ""))
         }
     }
 
@@ -72,16 +72,14 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private func link(_ title: String, _ path: String) -> some View {
-        if let url = URL(string: path, relativeTo: API.base)?.absoluteURL {
-            Link(destination: url) {
-                HStack {
-                    Text(title)
-                    Spacer()
-                    Image(systemName: "arrow.up.right").font(.system(size: 12)).foregroundStyle(Color.muted)
-                }
-                .foregroundStyle(Color.ink).frame(minHeight: 32).contentShape(.rect)
+    private func link(_ title: String, _ path: String) -> some View {
+        Link(destination: Site.page(path)) {
+            HStack {
+                Text(title)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.system(size: 12)).foregroundStyle(Color.muted)
             }
+            .foregroundStyle(Color.ink).frame(minHeight: 32).contentShape(.rect)
         }
     }
 

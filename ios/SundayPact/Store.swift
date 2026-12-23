@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import Observation
 
@@ -15,48 +16,108 @@ final class Store {
     var finishedSetup = UserDefaults.standard.bool(forKey: "finishedSetup") {
         didSet { UserDefaults.standard.set(finishedSetup, forKey: "finishedSetup") }
     }
-    private var api = API(token: Store.savedToken)
+    private(set) var place: Place? { didSet { if keeps { Kept.place = place } } }
+    private var pact: Pact?
+    private var checkedBan = false
+    private let cloud: any Cloud
+    private let keeps: Bool  // a sample group leaves nothing behind on the phone
 
-    private static var savedToken: String? {
-        #if DEBUG  // lets the demo and screenshots sign in with a launch argument: -debugToken <token>
-        if let token = UserDefaults.standard.string(forKey: "debugToken") { return token }
+    init() {
+        #if DEBUG
+        if let sample = SampleCloud(UserDefaults.standard.string(forKey: "demo")) {
+            (cloud, keeps) = (sample, false)
+            place = SampleCloud.stages.contains(UserDefaults.standard.string(forKey: "demo") ?? "") ? SampleCloud.place : nil
+            return
+        }
         #endif
-        return Keychain.read()
+        (cloud, keeps) = (ICloud(), true)
+        place = Kept.place
+        if let place, let pact = Kept.pact { try? show(pact, place) }  // something to look at while iCloud answers
     }
 
-    var signedIn: Bool { api.token != nil }
+    var signedIn: Bool { place != nil }
     var canInvite: Bool { state.map { $0.me.creator && !$0.group.full } ?? false }
-    var inviteURL: URL? { state.flatMap { URL(string: $0.group.invite, relativeTo: API.base)?.absoluteURL } }
+    var inviteURL: URL? { state?.group.invite.flatMap(URL.init) }
+    /// The group lives in my iCloud and friends are still in it, so it stays there after I leave.
+    var keepsSpace: Bool { place?.owner == CKCurrentUserDefaultName && (state?.members.count ?? 0) > 1 }
+    private(set) var loadProblem = ""
 
     func load() async {
-        guard signedIn else { return }
+        guard let place else { return await restore() }
         do {
-            let fresh: PactState = try await api.get("/api/state")
-            state = fresh
-            WidgetSnapshot.publish(fresh)
-            Reminder.follow(fresh)
+            try show(try await cloud.load(place), place)
             loadFailed = false
-        } catch let error as APIError where error.status == 401 {
+            if !checkedBan {
+                checkedBan = true
+                if await cloud.banned(place.me) {
+                    await leave()
+                    fail("You were removed from Sunday Pact for breaking the group rules.")
+                }
+            }
+        } catch let error as PactError where error.kind == .signedOut {
+            if pact?.member(place.me)?.left != nil { try? await cloud.leave(place, last: false) }  // someone removed me
             signOut()
+            fail(error.message)
         } catch is CancellationError {
         } catch {
+            loadProblem = explain(error)
             loadFailed = true  // keep showing what we have; LoadingView explains when there is nothing
         }
     }
 
-    /// Sends one change, then refreshes. Returns whether it was saved.
+    /// On a new phone, picks up the group this iCloud account is already in.
+    private func restore() async {
+        guard let found = try? await cloud.find(), place == nil, !busy else { return }
+        place = found
+    }
+
+    private func show(_ fresh: Pact, _ place: Place) throws {
+        pact = fresh
+        let seen = try fresh.state(for: place.me, now: Clock.now)
+        state = seen
+        if keeps { Kept.pact = fresh }
+        WidgetSnapshot.publish(seen)
+        Reminder.follow(seen)
+    }
+
+    /// Loads the newest records, makes one change and saves it. If someone else saved first, it starts over with theirs.
+    private func make(_ change: PactChange) async throws {
+        guard let place else { return }
+        for attempt in 0... {
+            var fresh = try await cloud.load(place)
+            let changed = try fresh.apply(change, by: place.me, now: Clock.now)
+            do {
+                try await cloud.save(changed, of: fresh, in: place)
+                return (try? show(fresh, place)) ?? ()  // after leaving there is nothing left to show
+            } catch is Conflict where attempt < 3 {}
+        }
+    }
+
+    /// Makes one change. Returns whether it was saved.
     @discardableResult
-    func change(_ method: String, _ path: String, _ body: [String: Any]? = nil) async -> Bool {
+    func change(_ change: PactChange) async -> Bool {
         guard !busy else { return false }
         busy = true
         defer { busy = false }
         do {
-            try await api.send(method, path, body)
-            await load()
+            try await make(change)
             return true
         } catch {
-            show(error)
-            if (error as? APIError)?.status == 401 { signOut() } else { await load() }
+            fail(explain(error))
+            await load()
+            return false
+        }
+    }
+
+    func report(_ who: String, _ reason: String) async -> Bool {
+        guard !busy, let place, let pact else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            try await cloud.report(pact.report(on: who, by: place.me, now: Clock.now), reason: reason)
+            return true
+        } catch {
+            fail(explain(error))
             return false
         }
     }
@@ -66,56 +127,51 @@ final class Store {
         guard !busy, !signedIn else { return }
         busy = true
         do {
-            struct Entered: Decodable { let token: String }
-            var body: [String: Any] = ["name": draft.name.trimmed, "key": draft.key]
-            if let code = draft.invite {
-                body["code"] = code
+            let name = draft.name.trimmed, now = Clock.now
+            if let link = draft.invite.flatMap(URL.init) {
+                let (there, _) = try await cloud.look(link)
+                place = try await cloud.join(there, name: name, now: now)
             } else {
-                body.merge(["group": draft.group.trimmed, "stake": draft.stake.trimmed, "first_sunday": draft.first,
-                            "tz": TimeZone.current.identifier]) { $1 }
+                let group = GroupRecord(name: try Pact.kind(draft.group, 40), stake: try Pact.kind(draft.stake, 100, least: 0),
+                                        tz: TimeZone.current.identifier, first: draft.first)
+                place = try await cloud.start(key: draft.key, group: group, name: name, now: now)
             }
-            let answer = try await api.send("POST", draft.invite == nil ? "/api/groups" : "/api/join", body)
-            let token = try JSONDecoder().decode(Entered.self, from: answer).token
-            Keychain.write(token)
             finishedSetup = false
             state = nil
             draft.step = .sending
-            api.token = token
         } catch {
-            show(error)
+            fail(explain(error))
         }
         busy = false
     }
 
-    /// Sends the resolutions. The words stay on the phone until the server has them, and are never sent twice.
+    /// Sends the resolutions. The words stay on the phone until iCloud has them, and are never sent twice.
     func deliver() async {
         guard signedIn, !busy, draft.written else { return }
         busy = true
         deliveryError = nil
         defer { busy = false }
         do {
-            var fresh: PactState = try await api.get("/api/state")
-            var room = Draft.most - fresh.goals.count
-            for (i, goal) in draft.goals.enumerated() where room > 0 && !fresh.goals.contains(where: { $0.text == goal.text }) {
+            guard let place else { return }
+            try show(try await cloud.load(place), place)
+            var room = Draft.most - (state?.goals.count ?? 0)
+            for (i, goal) in draft.goals.enumerated() where room > 0 && state?.goals.contains(where: { $0.text == goal.text }) != true {
                 do {
-                    try await api.send("POST", "/api/goals", ["text": goal.text, "weekly": goal.weekly])
-                } catch let error as APIError where error.status == 422 && i < draft.others.count {
+                    try await make(.addGoal(text: goal.text, weekly: goal.weekly))
+                } catch let error as PactError where error.kind == .badWords && i < draft.others.count {
                     draft.others[i] = Draft.Goal(text: draft.resolution.trimmed, weekly: draft.weekly.trimmed)
                     (draft.resolution, draft.weekly) = (goal.text, goal.weekly)  // the one to change comes up first
                     throw error
                 }
                 room -= 1
             }
-            fresh = try await api.get("/api/state")
-            state = fresh
-            Reminder.follow(fresh)
             var next = Draft()
             next.step = canInvite ? .share : .remind
             draft = next
-        } catch let error as APIError where error.status == 401 {
+        } catch let error as PactError where error.kind == .signedOut {
             signOut()
         } catch {
-            deliveryError = message(for: error)
+            deliveryError = explain(error)
         }
     }
 
@@ -126,35 +182,38 @@ final class Store {
 
     /// Finds out whose invite this is. A link that doesn't work is forgotten; without a connection it is kept.
     func lookUpInvite() async {
-        guard let code = draft.invite else { return found = nil }
+        guard !signedIn, let text = draft.invite, let link = URL(string: text) else { return found = nil }
         inviteError = nil
         do {
-            let invite: Invite = try await api.get("/api/invite/\(code)")
-            if draft.invite == code { found = invite }
-        } catch let error as APIError where error.status == 404 {
-            guard draft.invite == code else { return }
+            let (place, pact) = try await cloud.look(link)
+            guard draft.invite == text else { return }
+            if !place.me.isEmpty { return self.place = place }  // already in
+            found = Invite(group: pact.group.name, names: pact.crew.map(\.name), first: pact.group.first)
+        } catch let error as PactError where error.kind == .badInvite {
+            guard draft.invite == text else { return }
             draft.invite = nil
             found = nil
             if draft.step == .join { draft.step = .link }
-            show(error)
+            fail(error.message)
         } catch is CancellationError {
-        } catch let error as URLError where error.code == .cancelled {
         } catch {
-            if draft.invite == code { inviteError = message(for: error) }
+            if draft.invite == text { inviteError = explain(error) }
         }
     }
 
-    /// Accepts an app link, a web link, or a bare code. Anything already written stays.
+    /// Opens an iCloud invite link. Anything already written stays.
     func open(link: String) {
-        let code = link.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "/").last ?? ""
-        guard !code.isEmpty, code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else {
+        let link = link.trimmed
+        guard let url = URL(string: link), url.scheme == "https", let host = url.host(),
+              host == "icloud.com" || host.hasSuffix(".icloud.com"), url.path().hasPrefix("/share/") else {
             return fail("That doesn’t look like an invite link.")
         }
         guard !signedIn else {
-            return fail("You’re already in a group. Leave it from the Me tab before joining another.")
+            guard link != state?.group.invite else { return }
+            return fail("You’re already in a group. Leave it from Settings before joining another.")
         }
-        if draft.invite != code { found = nil }
-        draft.invite = code
+        if draft.invite != link { found = nil }
+        draft.invite = link
         switch draft.step {
         case .resolution, .promise: break
         default: draft.step = draft.written ? .join : .resolution
@@ -168,21 +227,24 @@ final class Store {
     }
 
     func leave() async {
-        guard let id = state?.me.id else { return }
+        guard let place, !busy else { return }
         busy = true
         defer { busy = false }
         do {
-            try await api.send("DELETE", "/api/members/\(id)", nil)
+            try await make(.remove(place.me))
+            try? await cloud.leave(place, last: pact?.crew.isEmpty == true)  // my words are gone already, so this can fail quietly
             signOut()
-        } catch { show(error) }
+        } catch { fail(explain(error)) }
     }
 
     private func signOut() {
-        Keychain.write(nil)
-        api.token = nil
+        place = nil
+        pact = nil
         state = nil
+        if keeps { Kept.pact = nil }
         finishedSetup = false
         deliveryError = nil
+        checkedBan = false
         var fresh = Draft()  // a resolution that never arrived is worth keeping
         fresh.others = draft.others
         fresh.resolution = draft.resolution
@@ -194,16 +256,33 @@ final class Store {
         Reminder.turnOff()
     }
 
-    private func show(_ error: Error) {
-        fail(message(for: error))
-    }
-
-    private func message(for error: Error) -> String {
-        error is APIError ? error.localizedDescription : "Check your connection and try again."
-    }
-
     private func fail(_ message: String) {
         errorText = message
         showsError = true
+    }
+}
+
+/// What this phone remembers between launches: where the group is, and how it last looked.
+private enum Kept {
+    private struct Copy: Codable {
+        let group: GroupRecord
+        let members: [MemberRecord]
+        let invite: String?
+    }
+
+    static var place: Place? {
+        get { UserDefaults.standard.data(forKey: "place").flatMap { try? JSONDecoder().decode(Place.self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "place") }
+    }
+
+    private static var file: URL { URL.applicationSupportDirectory.appending(path: "pact.json") }
+
+    static var pact: Pact? {
+        get { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Copy.self, from: $0) }.map { Pact(group: $0.group, members: $0.members, invite: $0.invite) } }
+        set {
+            guard let pact = newValue else { return (try? FileManager.default.removeItem(at: file)) ?? () }
+            try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+            try? JSONEncoder().encode(Copy(group: pact.group, members: pact.members, invite: pact.invite)).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
     }
 }

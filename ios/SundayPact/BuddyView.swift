@@ -96,7 +96,7 @@ struct BuddyView: View {
         } else {
             Text("You’re their buddy, so this one is yours.").foregroundStyle(Color.muted)
             Field(label: "Your message", text: $message, limit: 280, lines: 4)
-            Button("Send to \(buddy.name)") { Task { await store.change("POST", "/api/nudge", ["text": message.trimmed]) } }
+            Button("Send to \(buddy.name)") { Task { await store.change(.nudge(message.trimmed)) } }
                 .buttonStyle(MainButton()).disabled(message.trimmed.isEmpty || store.busy)
         }
     }

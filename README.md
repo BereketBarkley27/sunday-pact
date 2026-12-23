@@ -3,43 +3,46 @@
 An iPhone app for keeping New Year's resolutions with friends. Everyone promises something small each week. On Sunday you post how it went, and only then see how your friends did. Every kept promise grows a leaf on the group's tree.
 
 - `ios/` is the SwiftUI app (iOS 17+). Open `ios/SundayPact.xcodeproj` in Xcode 16 or later.
-- `server/` is the Python API that friends' phones share. It uses SQLite on your computer and Postgres when hosted.
+- `docs/` holds the public pages: the privacy policy and the group rules.
+- `server/` is the first version's Python API. The app no longer uses it. It stays because the rules in the app are checked against it.
+
+## How sharing works
+
+There is no server. Each group is one zone in the iCloud of whoever started it, shared by an invite link. Each phone writes only its own person's record, and works out the rest (buddies, the tree, streaks, badges) by the same rules, in `ios/SundayPact/Rules.swift`.
+
+Everyone in a group can technically read its whole iCloud space. "Hidden until you post" is kept by the app, not by a lock.
 
 ## Try it
 
-Start the demo server, which fills in a made-up group:
+Run the app from Xcode with the launch arguments `-demo sunday -finishedSetup YES` (Product > Scheme > Edit Scheme > Run > Arguments). That opens a made-up group in memory, with no iCloud. Other stages: `before`, `posted`, `bloom`, `midweek`, `april`, `review`, `away`. `-demo none` starts at the welcome screen.
+
+`ios/screenshots.sh` takes a picture of each main screen.
+
+## Check the rules
 
 ```bash
-cd server
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python demo.py
+mkdir -p build
+swiftc ios/SundayPact/{Models,Records,Words,Rules}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/Reminders/main.swift -o build/plan && build/plan
 ```
 
-Then run the app in the simulator from Xcode. To sign in as someone from the demo, add the launch arguments that `demo.py` prints (Product > Scheme > Edit Scheme > Run > Arguments). For an empty server, run `app.py` instead.
-
-Run the server tests with `.venv/bin/pytest`. They also run on Postgres if you set `TEST_DATABASE_URL`, and they **delete everything** in that database.
-
-Reminders are set on each phone, never by the server. The rules for them are in `ReminderPlan.swift`, and you can check them without a phone:
+To replay made-up histories through the old server and the app and compare what everyone sees:
 
 ```bash
-mkdir -p build && swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/main.swift -o build/plan && build/plan
+cd server && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && cd ..
+server/.venv/bin/python -W ignore ios/Tests/Compare/compare.py
 ```
 
 ## Before it goes on real phones
 
-1. Host `server/` (it has a Dockerfile) with a Postgres database, and set `DATABASE_URL`.
-2. Set `CONTACT_EMAIL` on the server. The privacy policy and group rules (`/privacy`, `/rules`) show it. Read both pages before publishing them.
-3. Put the server's `https://` address in the Release `API_BASE_URL` build setting. It is a placeholder now.
-4. Choose your team for both targets, `SundayPact` and `SundayPactWidgets`, under Signing & Capabilities. They share the App Group `group.app.sundaypact.ios`. If you change the bundle identifier, change the group in both `.entitlements` files and in `WidgetSnapshot.swift`.
+1. In Xcode, choose your team for both targets, `SundayPact` and `SundayPactWidgets`, under Signing & Capabilities. This registers the iCloud container `iCloud.app.sundaypact.ios` and the App Group `group.app.sundaypact.ios`.
+2. In CloudKit Console, import `ios/schema.ckdb` into Development, give your own account the `owner` role, then deploy the schema to Production.
+3. Try a group on two phones with two Apple Accounts. The simulator checks everything except iCloud.
+4. Put the contact email in `docs/privacy.html` and `docs/rules.html`, read both pages, and turn on GitHub Pages for the `docs` folder. The app links to them there.
 
 ## Reports
 
-People can report someone from the three dots next to a name. Reports go only to you, the app's owner. In `server/`, with `DATABASE_URL` set as on the host:
+People can report someone from the three dots next to a name. Reports go only to you, the app's owner. In CloudKit Console, open the public database in Production and query `Report`. Nothing alerts you to a new one, so check often.
 
-```bash
-.venv/bin/python reports.py            # list open reports
-.venv/bin/python reports.py done 3     # close one
-.venv/bin/python reports.py remove 3   # remove the person and erase their words
-```
-
-Nothing alerts you to a new report yet, so check often. Reports are deleted after about 90 days.
+- The report has the person's iCloud ID for this app. To remove them, create a record of type `Ban` named `ban-` followed by that ID (leave off an ending like `.2`). The next time their app opens, it takes them out of their group and erases their words.
+- Delete each report within 90 days. The privacy policy promises it, and nothing does it for you.

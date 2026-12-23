@@ -27,9 +27,9 @@ extension Badges {
     private static var replayed: Set<String> = []
     #endif
 
-    private static func key(_ member: Int) -> String { "badgesSeen-\(member)" }
+    private static func key(_ member: String) -> String { "badgesSeen-\(member)" }
 
-    static func unseen(_ badges: Badges, member: Int) -> [Badge] {
+    static func unseen(_ badges: Badges, member: String) -> [Badge] {
         var seen = Set(UserDefaults.standard.stringArray(forKey: key(member)) ?? [])
         #if DEBUG
         if mode == "off" { return [] }
@@ -38,7 +38,7 @@ extension Badges {
         return badges.all.filter { $0.earned && !seen.contains($0.id) }
     }
 
-    static func mark(_ badges: [Badge], member: Int) {
+    static func mark(_ badges: [Badge], member: String) {
         let ids = badges.map(\.id)
         #if DEBUG
         replayed.formUnion(ids)
@@ -56,7 +56,7 @@ struct BadgeCelebration: View {
     @State private var showing: [Badge] = []
 
     private struct Cue: Equatable {
-        let member: Int
+        let member: String
         let earned: [String]
         let held, free: Bool
     }

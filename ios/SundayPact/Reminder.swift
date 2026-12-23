@@ -49,7 +49,7 @@ import UserNotifications
         return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
     }
 
-    /// Call with fresh news from the server, or nil after signing out.
+    /// Call with fresh news from the group, or nil after signing out.
     static func follow(_ state: PactState?) {
         plan = state.map(ReminderPlan.init)
         schedule()

@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct SundayPactApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var store = Store()
     @AppStorage("look") private var look = Look.system
 
@@ -11,7 +12,7 @@ struct SundayPactApp: App {
                 .environment(store)
                 .preferredColorScheme(look.scheme)
                 .tint(.leaf)
-                .onOpenURL { store.open(link: $0.absoluteString) }
+                .onAppear { Invites.open = { store.open(link: $0) } }
         }
     }
 }
@@ -52,7 +53,7 @@ struct LoadingView: View {
         VStack(spacing: 16) {
             if store.loadFailed {
                 Text("Can’t reach Sunday Pact").font(.title(20))
-                Text("Check your connection and try again.").foregroundStyle(Color.muted)
+                Text(store.loadProblem).foregroundStyle(Color.muted).multilineTextAlignment(.center)
                 Button("Try again") { Task { await store.load() } }.buttonStyle(MainButton())
             } else {
                 ProgressView()
@@ -65,19 +66,21 @@ struct LoadingView: View {
 }
 
 struct MainView: View {
-    enum Tab: String { case week, buddy, me }
+    enum Tab: String { case today, tree, friends, you }
     let state: PactState
-    @State private var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .week
+    @State private var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .today
     @State private var covered = false
 
     var body: some View {
         TabView(selection: $tab) {
-            WeekView(state: state, openBuddy: { tab = .buddy }, openMe: { tab = .me }, covered: $covered)
-                .tabItem { Label("Week", systemImage: "leaf") }.tag(Tab.week)
-            BuddyView(state: state, openWeek: { tab = .week })
-                .tabItem { Label("Buddy", systemImage: "bubble.left") }.tag(Tab.buddy)
-            MeView(state: state)
-                .tabItem { Label("Me", systemImage: "person") }.tag(Tab.me)
+            TodayView(state: state, open: { tab = $0 }, covered: $covered)
+                .tabItem { Label("Today", systemImage: "sun.max") }.tag(Tab.today)
+            TreeScreen(state: state, covered: covered)
+                .tabItem { Label("Tree", systemImage: "tree") }.tag(Tab.tree)
+            FriendsView(state: state, openTree: { tab = .tree })
+                .tabItem { Label("Friends", systemImage: "person.2") }.tag(Tab.friends)
+            YouView(state: state)
+                .tabItem { Label("You", systemImage: "leaf") }.tag(Tab.you)
         }
         .overlay { BadgeCelebration(state: state, held: covered) }
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-struct PactState: Decodable {
+struct PactState: Codable {
     let me: Me
     let group: PactGroup
     let members: [Member]
@@ -16,10 +16,10 @@ struct PactState: Decodable {
     let review: Review?
     let quiet: Int  // Sundays in a row without a post, before this one
 
-    func index(of id: Int) -> Int { members.firstIndex { $0.id == id } ?? 0 }
+    func index(of id: String) -> Int { members.firstIndex { $0.id == id } ?? 0 }
 
     /// One open dare per friend at a time.
-    func canDare(_ id: Int) -> Bool {
+    func canDare(_ id: String) -> Bool {
         guard id != me.id, round != nil, let friend = members.first(where: { $0.id == id }) else { return false }
         return !dares.contains { !$0.mine && $0.to == friend.name }
     }
@@ -27,28 +27,28 @@ struct PactState: Decodable {
     var onBreak: Bool { !goals.isEmpty && goals.allSatisfy(\.paused) }
 }
 
-struct Me: Decodable {
-    let id: Int
+struct Me: Codable {
+    let id: String
     let name: String
     let creator: Bool
 }
 
-struct PactGroup: Decodable {
+struct PactGroup: Codable {
     let name: String
     let stake: String
-    let invite: String
+    let invite: String?
     let full: Bool
 }
 
-struct Member: Decodable, Identifiable {
-    let id: Int
+struct Member: Codable, Identifiable {
+    let id: String
     let name: String
     let goals: Int
     let blocked: Bool  // by me; people aren't told when someone blocks them
 }
 
-struct Goal: Decodable, Identifiable {
-    let id: Int
+struct Goal: Codable, Identifiable {
+    let id: String
     let text: String
     let weekly: String
     let hidden: Bool
@@ -66,15 +66,15 @@ struct Goal: Decodable, Identifiable {
 }
 
 /// How one Sunday went for one resolution. `kept` is nil when nothing was posted.
-struct Week: Decodable {
+struct Week: Codable {
     let sunday: String
     let kept: Bool?
 }
 
 /// Last month, shown from the first Sunday of a new one.
-struct Review: Decodable {
-    struct Line: Decodable, Identifiable {
-        let id: Int
+struct Review: Codable {
+    struct Line: Codable, Identifiable {
+        let id: String
         let text: String
         let kept: Int
         let of: Int
@@ -83,7 +83,7 @@ struct Review: Decodable {
     let goals: [Line]
 }
 
-struct Round: Decodable {
+struct Round: Codable {
     let sunday: String
     let unlocked: Bool
     let isIn: Bool
@@ -105,9 +105,9 @@ struct Round: Decodable {
     var waiting: [Person] { people.filter { !$0.posted } }
 }
 
-struct Person: Decodable, Identifiable {
-    let post: Int
-    let id: Int
+struct Person: Codable, Identifiable {
+    let post: String
+    let id: String
     let name: String
     let mine: Bool
     let posted: Bool
@@ -119,8 +119,8 @@ struct Person: Decodable, Identifiable {
     let cheers: [String]?
 }
 
-struct Promise: Decodable {
-    let entry: Int?
+struct Promise: Codable {
+    let entry: String?
     let text: String
     let weekly: String
     let small: String?
@@ -128,31 +128,31 @@ struct Promise: Decodable {
     let kept: Bool?
 }
 
-struct Reply: Decodable {
+struct Reply: Codable {
     let who: String
     let text: String
 }
 
-struct Watcher: Decodable {
+struct Watcher: Codable {
     let name: String
     let nudge: String?
 }
 
-struct Buddy: Decodable {
-    let id: Int
+struct Buddy: Codable {
+    let id: String
     let nudge: String?
     let streak: Int  // times in a row the two of you both posted as buddies
 }
 
 /// One tap of encouragement between Sundays.
-struct Boosts: Decodable {
+struct Boosts: Codable {
     let open: Bool
-    let sent: [Int]
+    let sent: [String]
     let from: [String]
 }
 
-struct Dare: Decodable, Identifiable {
-    let id: Int
+struct Dare: Codable, Identifiable {
+    let id: String
     let from: String
     let to: String
     let mine: Bool
@@ -160,16 +160,17 @@ struct Dare: Decodable, Identifiable {
     let status: String
 }
 
-struct Badges: Decodable {
+struct Badges: Codable {
     let leaf, honest, buddy, dare, back, steady: Bool
 }
 
-struct Sunday: Decodable {
+struct Sunday: Codable {
     let sunday: String
     let bloom: Bool
+    let kept, total: Int
 }
 
-struct Invite: Decodable {
+struct Invite: Codable {
     let group: String
     let names: [String]
     let first: String
@@ -189,6 +190,25 @@ enum Day {
     static func long(_ day: String) -> String {
         guard let date = formatter("yyyy-MM-dd").date(from: day) else { return day }
         return formatter("EEEE, MMMM d").string(from: date)
+    }
+
+    static func short(_ day: String) -> String {
+        guard let date = formatter("yyyy-MM-dd").date(from: day) else { return day }
+        return formatter("MMMM d").string(from: date)
+    }
+
+    static func letter(_ day: String) -> String {
+        guard let date = formatter("yyyy-MM-dd").date(from: day) else { return "" }
+        return formatter("EEEEE").string(from: date)
+    }
+
+    /// Monday to this Sunday.
+    static func week(ending sunday: String) -> [String] { (0..<7).map { Pact.shift(sunday, by: $0 - 6) } }
+
+    static func between(_ one: String, _ two: String) -> Int {
+        let f = formatter("yyyy-MM-dd")
+        guard let a = f.date(from: one), let b = f.date(from: two) else { return 0 }
+        return Int((b.timeIntervalSince(a) / 86400).rounded())
     }
 
     /// "2027-03" to "March"

@@ -1,13 +1,13 @@
 import SwiftUI
 
-struct MeView: View {
-    enum Place: Hashable { case goal(Int), settings }
+/// My year, my resolutions, my badges and the settings.
+struct YouView: View {
+    enum Place: Hashable { case goal(String), settings }
     let state: PactState
     @Environment(Store.self) private var store
     @State private var path: [Place] = Launch.opens("settings") ? [.settings] : []
     @State private var adding = Launch.opens("add")
     @State private var badge: Badge?
-    @State private var showingGroup = Launch.opens("group")
 
     private var badges: [Badge] { state.badges.all }
 
@@ -24,6 +24,10 @@ struct MeView: View {
                             }
                             .padding(.trailing, -10).accessibilityLabel("Settings")
                         }
+                        stats
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Resolutions").font(.title(18)).accessibilityAddTraits(.isHeader)
                         ForEach(state.goals) { goal in
                             Button { path = [.goal(goal.id)] } label: { GoalCard(goal: goal, year: state.year, today: state.today) }.buttonStyle(.plain)
                         }
@@ -35,7 +39,6 @@ struct MeView: View {
                         }
                     }
                     badgeGrid
-                    groupCard
                 }
                 .padding(20)
             }
@@ -54,7 +57,6 @@ struct MeView: View {
         }
         .sheet(isPresented: $adding) { NewGoalPopup() }
         .sheet(item: $badge) { BadgePopup(badge: $0) }
-        .sheet(isPresented: $showingGroup) { GroupPage() }
         .onAppear {
             if Launch.opens("goal"), path.isEmpty, let first = state.goals.first { path = [.goal(first.id)] }
             if Launch.opens("badge"), badge == nil { badge = badges.first }
@@ -83,20 +85,16 @@ struct MeView: View {
         }
     }
 
-    private var groupCard: some View {
-        Button { showingGroup = true } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(state.group.name)
-                    Text("\(state.members.count) \(state.members.count == 1 ? "person" : "people"), one tree").font(.body(13)).foregroundStyle(Color.muted)
-                }
-                Spacer()
-                Faces(state: state)
-                Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted)
-            }
-            .padding(16).background(Color.card, in: .rect(cornerRadius: 18)).contentShape(.rect)
+    /// This year in three numbers. They count the resolutions still on the list.
+    private var stats: some View {
+        let weeks = Dictionary(grouping: state.goals.flatMap(\.year), by: \.sunday).sorted { $0.key < $1.key }.map { $0.value.contains { $0.kept != nil } }
+        var run = 0, best = 0
+        for posted in weeks { run = posted ? run + 1 : 0; best = max(best, run) }
+        return HStack(spacing: 8) {
+            Stat(value: "\(state.goals.map(\.kept).reduce(0, +))", label: "leaves grown")
+            Stat(value: "\(weeks.filter { $0 }.count)", label: "Sundays posted")
+            Stat(value: "\(best)", label: "best run")
         }
-        .buttonStyle(.plain)
     }
 }
 

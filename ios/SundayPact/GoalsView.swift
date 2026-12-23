@@ -31,7 +31,7 @@ struct GoalCard: View {
 
 /// Everything about one resolution: its year, its promise, and what to do with it.
 struct GoalPage: View {
-    let id: Int
+    let id: String
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var weekly = ""
@@ -51,15 +51,15 @@ struct GoalPage: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Field(label: "Each week I promise", text: $weekly)
                         if weekly.trimmed != goal.weekly && !weekly.trimmed.isEmpty {
-                            Button("Save promise") { edit(["weekly": weekly.trimmed]) }.buttonStyle(ChoiceButton(picked: true)).disabled(store.busy)
+                            Button("Save promise") { edit(.editGoal(id, weekly: weekly.trimmed)) }.buttonStyle(ChoiceButton(picked: true)).disabled(store.busy)
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Toggle("Keep the words private", isOn: Binding(get: { goal.hidden }, set: { edit(["hidden": $0]) })).tint(.leaf)
+                        Toggle("Keep the words private", isOn: Binding(get: { goal.hidden }, set: { edit(.editGoal(id, hidden: $0)) })).tint(.leaf)
                         Text("Friends still see whether you kept it.").font(.body(13)).foregroundStyle(Color.muted)
                     }
                     HStack(spacing: 8) {
-                        Button(goal.paused ? "Start again" : "Pause") { edit(["status": goal.paused ? "active" : "paused"]) }.buttonStyle(ChoiceButton())
+                        Button(goal.paused ? "Start again" : "Pause") { edit(.editGoal(id, status: goal.paused ? "active" : "paused")) }.buttonStyle(ChoiceButton())
                         Button("Remove") { confirming = true }.buttonStyle(ChoiceButton())
                     }
                 }
@@ -72,7 +72,7 @@ struct GoalPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: goal == nil) { _, gone in if gone { dismiss() } }
         .confirmationDialog("Remove “\(goal?.text ?? "")”?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) { edit(["status": "dropped"]) }
+            Button("Remove", role: .destructive) { edit(.editGoal(id, status: "dropped")) }
         }
     }
 
@@ -85,7 +85,7 @@ struct GoalPage: View {
         }
     }
 
-    private func edit(_ change: [String: Any]) {
-        Task { await store.change("PATCH", "/api/goals/\(id)", change) }
+    private func edit(_ change: PactChange) {
+        Task { await store.change(change) }
     }
 }

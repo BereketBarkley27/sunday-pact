@@ -1,0 +1,33 @@
+DEFINE SCHEMA
+
+    CREATE ROLE owner;
+
+    RECORD TYPE "Group" (
+        "___recordID" REFERENCE,
+        data          BYTES,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+
+    RECORD TYPE "Member" (
+        "___recordID" REFERENCE,
+        data          BYTES,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+
+    RECORD TYPE Report (
+        "___recordID"   REFERENCE QUERYABLE,
+        "___createTime" TIMESTAMP QUERYABLE SORTABLE,
+        reason          STRING QUERYABLE,
+        seen            STRING,
+        GRANT CREATE TO "_icloud",
+        GRANT READ, WRITE TO owner
+    );
+
+    RECORD TYPE Ban (
+        "___recordID" REFERENCE QUERYABLE,
+        note          STRING,
+        GRANT READ TO "_world",
+        GRANT READ, CREATE, WRITE TO owner
+    );

@@ -18,6 +18,7 @@ struct CheckInView: View {
     let others: Bool
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(DayMarks.place) private var saved = Data()
     @State private var answers: [Answer]
     @State private var note = ""
     @State private var posted = false
@@ -71,6 +72,11 @@ struct CheckInView: View {
         .animation(.snappy, value: answers.map(\.choosing))
     }
 
+    private func marked(_ promise: Promise) -> Int {
+        guard let goal = promise.entry, let sunday = store.state?.round?.sunday else { return 0 }
+        return DayMarks(saved).count(goal, week: sunday)
+    }
+
     private var ready: Bool { answers.allSatisfy(\.ready) }
 
     private func question(_ promise: Promise, _ answer: Binding<Answer>) -> some View {
@@ -78,6 +84,7 @@ struct CheckInView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(promise.text).font(.strong(15))
                 Text(promise.weekly).font(.body(14)).foregroundStyle(Color.muted)
+                if marked(promise) > 0 { Text("You marked \(marked(promise)) \(marked(promise) == 1 ? "day" : "days")").font(.body(13)).foregroundStyle(Color.leaf) }
             }
             HStack(spacing: 8) {
                 Button("Kept it") { answer.wrappedValue.kept = true }.buttonStyle(ChoiceButton(picked: answer.wrappedValue.kept == true))
@@ -113,16 +120,12 @@ struct CheckInView: View {
     }
 
     private func post() {
-        let body = zip(promises, answers).map { promise, answer -> [String: Any] in
-            var out: [String: Any] = ["entry": promise.entry ?? 0, "kept": answer.kept == true]
-            if answer.kept == false, let plan = answer.plan {
-                out["plan"] = plan.key
-                if plan == .shrink { out["weekly"] = answer.smaller.trimmed }
-            }
-            return out
+        let sent = zip(promises, answers).map { promise, answer in
+            PactChange.Answer(goal: promise.entry ?? "", kept: answer.kept == true, plan: answer.kept == false ? answer.plan?.key : nil,
+                              weekly: answer.plan == .shrink ? answer.smaller.trimmed : nil)
         }
         Task {
-            if await store.change("POST", "/api/checkin", ["answers": body, "note": note.trimmed]) { withAnimation(.easeOut(duration: 0.3)) { posted = true } }
+            if await store.change(.checkIn(sent, note: note.trimmed)) { withAnimation(.easeOut(duration: 0.3)) { posted = true } }
         }
     }
 }

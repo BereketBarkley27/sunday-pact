@@ -9,7 +9,7 @@ struct OnboardingView: View {
         let step = store.draft.step
         guard store.signedIn else {
             switch step {
-            case .sending: return store.draft.invite == nil ? .group : .join  // the sign-in was lost; trying again finds the same account
+            case .sending: return store.draft.invite == nil ? .group : .join  // the group was lost; trying again finds the same one
             case .share, .remind: return .welcome
             default: return step
             }
@@ -279,11 +279,9 @@ private struct StartPage: View {
 
 private struct Agreement: View {
     var body: some View {
-        Text("By continuing, you agree to the [group rules](\(address("/rules"))) and [privacy policy](\(address("/privacy"))).")
+        Text("By continuing, you agree to the [group rules](\(Site.page("rules.html"))) and [privacy policy](\(Site.page("privacy.html"))).")
             .font(.body(13)).foregroundStyle(Color.muted).tint(.leaf)
     }
-
-    private func address(_ path: String) -> String { URL(string: path, relativeTo: API.base)?.absoluteString ?? "" }
 }
 
 private struct JoinPage: View {
@@ -354,7 +352,7 @@ private struct SharePage: View {
             }
         } buttons: {
             if let url = store.inviteURL, let name = store.state?.group.name {
-                ShareLink(item: url, message: Text("Join \(name) on Sunday Pact")) { Text("Share the invite") }.buttonStyle(MainButton())
+                InviteButton(url: url, group: name)
             }
             Button("Continue") { store.draft.step = .remind }.buttonStyle(TextLink())
         }
@@ -376,7 +374,7 @@ private struct RemindPage: View {
                 asking = true
                 Reminder.time = time
                 Task {
-                    _ = await Reminder.turnOn()  // a no is fine, and Me has the switch
+                    _ = await Reminder.turnOn()  // a no is fine, and Settings has the switch
                     store.finishSetup()
                 }
             }

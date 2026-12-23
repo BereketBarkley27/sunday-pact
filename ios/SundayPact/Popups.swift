@@ -97,7 +97,7 @@ struct BadgeIcon: View {
 
 /// One friend: how their week stands, and ways to cheer them on.
 struct FriendPopup: View {
-    let id: Int
+    let id: String
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var daring = false
@@ -144,7 +144,7 @@ struct FriendPopup: View {
         if state.boosts.open || state.canDare(id) {
             HStack(spacing: 8) {
                 if state.boosts.open {
-                    Button { Task { await store.change("POST", "/api/boost", ["to": id]) } } label: {
+                    Button { Task { await store.change(.boost(id)) } } label: {
                         Label(sent ? "Sent" : "Root for \(member.name)", systemImage: sent ? "heart.fill" : "heart").lineLimit(1)
                     }
                     .buttonStyle(ChoiceButton(picked: !sent)).disabled(sent || store.busy)
@@ -172,7 +172,7 @@ struct PromiseLines: View {
 }
 
 struct DarePopup: View {
-    let id: Int
+    let id: String
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -198,7 +198,7 @@ struct DarePopup: View {
             }
             Field(label: "Or write your own", text: $text, limit: 120, lines: 2)
             Button("Send the dare") {
-                Task { if await store.change("POST", "/api/dares", ["to": id, "text": text.trimmed]) { dismiss() } }
+                Task { if await store.change(.dare(to: id, text: text.trimmed)) { dismiss() } }
             }
             .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy)
         }
@@ -206,7 +206,7 @@ struct DarePopup: View {
 }
 
 struct ReplyPopup: View {
-    let post: Int
+    let post: String
     let name: String?  // nil when it is my own post
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -218,7 +218,7 @@ struct ReplyPopup: View {
             Text(name.map { "Reply to \($0)" } ?? "Add a reply").font(.title(21)).accessibilityAddTraits(.isHeader)
             Field(label: "Everyone in the group can read this", text: $text, limit: 200, lines: 3).focused($writing)
             Button("Send") {
-                Task { if await store.change("POST", "/api/reply", ["post": post, "text": text.trimmed]) { dismiss() } }
+                Task { if await store.change(.reply(post: post, text: text.trimmed)) { dismiss() } }
             }
             .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy)
         }
@@ -238,9 +238,7 @@ struct NewGoalPopup: View {
             Field(label: "This year I want to", prompt: "Stop scrolling in bed", text: $text)
             Field(label: "Each week I promise", prompt: "Leave my phone in the kitchen", text: $weekly)
             Button("Add it") {
-                var body = ["text": text.trimmed]
-                if !weekly.trimmed.isEmpty { body["weekly"] = weekly.trimmed }
-                Task { if await store.change("POST", "/api/goals", body) { dismiss() } }
+                Task { if await store.change(.addGoal(text: text.trimmed, weekly: weekly.trimmed.isEmpty ? nil : weekly.trimmed)) { dismiss() } }
             }
             .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy)
         }
@@ -275,7 +273,7 @@ struct GroupPage: View {
                         }
                     }
                     if !state.group.full, let url = store.inviteURL {
-                        ShareLink(item: url, message: Text("Join \(state.group.name) on Sunday Pact")) { Text("Invite friends") }.buttonStyle(MainButton())
+                        InviteButton(url: url, group: state.group.name)
                     }
                 }
                 .padding(20)

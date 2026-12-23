@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// The public pages, from docs/ on GitHub.
+enum Site {
+    static func page(_ name: String) -> URL { URL(string: "https://bereketbarkley27.github.io/sunday-pact/\(name)")! }
+}
+
 /// The three dots next to a friend: report them, or block them.
 struct PersonMenu: View {
     let member: Member
@@ -38,7 +43,7 @@ struct PersonMenu: View {
         }
         .confirmationDialog("Remove \(member.name)?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove and delete their data", role: .destructive) {
-                Task { await store.change("DELETE", "/api/members/\(member.id)") }
+                Task { await store.change(.remove(member.id)) }
             }
         }
         .alert("Thanks for telling us", isPresented: $reported) {
@@ -50,10 +55,10 @@ struct PersonMenu: View {
     }
 
     private func report(_ reason: String) {
-        Task { reported = await store.change("POST", "/api/report", ["who": member.id, "reason": reason]) }
+        Task { reported = await store.report(member.id, reason) }
     }
 
     private func block(_ on: Bool) {
-        Task { await store.change("POST", "/api/block", ["who": member.id, "on": on]) }
+        Task { await store.change(.block(member.id, on: on)) }
     }
 }
