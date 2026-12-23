@@ -2,7 +2,6 @@ import SwiftUI
 
 @main
 struct SundayPactApp: App {
-    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var store = Store()
     @AppStorage("look") private var look = Look.system
 
@@ -12,7 +11,7 @@ struct SundayPactApp: App {
                 .environment(store)
                 .preferredColorScheme(look.scheme)
                 .tint(.leaf)
-                .onAppear { Invites.open = { store.open(link: $0) } }
+                .onOpenURL { store.open(link: $0.absoluteString) }
         }
     }
 }

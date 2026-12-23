@@ -24,7 +24,7 @@ for steps in script {
         var problem = ""
         do {
             let me = id(s.who)
-            func go(_ c: PactChange) throws { _ = try pact.apply(c, by: me, now: now) }
+            func go(_ c: PactChange) throws { try pact.apply(c, by: me, now: now) }
             switch s.op {
             case "join": try pact.join(id: id(people), name: s.text!, now: now); people += 1; goals.append([])
             case "goal": try go(.addGoal(text: s.text!, weekly: s.weekly)); goals[s.who].append(pact.member(me)!.goals.last!.id)

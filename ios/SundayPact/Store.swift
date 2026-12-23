@@ -1,4 +1,3 @@
-import CloudKit
 import Foundation
 import Observation
 
@@ -38,8 +37,6 @@ final class Store {
     var signedIn: Bool { place != nil }
     var canInvite: Bool { state.map { $0.me.creator && !$0.group.full } ?? false }
     var inviteURL: URL? { state?.group.invite.flatMap(URL.init) }
-    /// The group lives in my iCloud and friends are still in it, so it stays there after I leave.
-    var keepsSpace: Bool { place?.owner == CKCurrentUserDefaultName && (state?.members.count ?? 0) > 1 }
     private(set) var loadProblem = ""
 
     func load() async {
@@ -65,7 +62,7 @@ final class Store {
         }
     }
 
-    /// On a new phone, picks up the group this iCloud account is already in.
+    /// On a new phone, picks up the group this person is already in.
     private func restore() async {
         guard let found = try? await cloud.find(), place == nil, !busy else { return }
         place = found
@@ -80,14 +77,14 @@ final class Store {
         Reminder.follow(seen)
     }
 
-    /// Loads the newest records, makes one change and saves it. If someone else saved first, it starts over with theirs.
+    /// Loads the newest records, makes one change and saves it. If my other phone saved first, it starts over with that.
     private func make(_ change: PactChange) async throws {
         guard let place else { return }
         for attempt in 0... {
             var fresh = try await cloud.load(place)
-            let changed = try fresh.apply(change, by: place.me, now: Clock.now)
+            try fresh.apply(change, by: place.me, now: Clock.now)
             do {
-                try await cloud.save(changed, of: fresh, in: place)
+                try await cloud.save(fresh, in: place)
                 return (try? show(fresh, place)) ?? ()  // after leaving there is nothing left to show
             } catch is Conflict where attempt < 3 {}
         }
@@ -128,13 +125,14 @@ final class Store {
         busy = true
         do {
             let name = draft.name.trimmed, now = Clock.now
-            if let link = draft.invite.flatMap(URL.init) {
-                let (there, _) = try await cloud.look(link)
+            if let key = draft.invite.flatMap(GroupKey.init(link:)) {
+                let (there, _) = try await cloud.look(key)
                 place = try await cloud.join(there, name: name, now: now)
             } else {
+                guard let key = GroupKey(draft.key) else { return busy = false }
                 let group = GroupRecord(name: try Pact.kind(draft.group, 40), stake: try Pact.kind(draft.stake, 100, least: 0),
                                         tz: TimeZone.current.identifier, first: draft.first)
-                place = try await cloud.start(key: draft.key, group: group, name: name, now: now)
+                place = try await cloud.start(key, group: group, name: name, now: now)
             }
             finishedSetup = false
             state = nil
@@ -182,10 +180,10 @@ final class Store {
 
     /// Finds out whose invite this is. A link that doesn't work is forgotten; without a connection it is kept.
     func lookUpInvite() async {
-        guard !signedIn, let text = draft.invite, let link = URL(string: text) else { return found = nil }
+        guard !signedIn, let text = draft.invite, let key = GroupKey(link: text) else { return found = nil }
         inviteError = nil
         do {
-            let (place, pact) = try await cloud.look(link)
+            let (place, pact) = try await cloud.look(key)
             guard draft.invite == text else { return }
             if !place.me.isEmpty { return self.place = place }  // already in
             found = Invite(group: pact.group.name, names: pact.crew.map(\.name), first: pact.group.first)
@@ -201,13 +199,10 @@ final class Store {
         }
     }
 
-    /// Opens an iCloud invite link. Anything already written stays.
+    /// Opens an invite link, from the web page or straight from the app. Anything already written stays.
     func open(link: String) {
-        let link = link.trimmed
-        guard let url = URL(string: link), url.scheme == "https", let host = url.host(),
-              host == "icloud.com" || host.hasSuffix(".icloud.com"), url.path().hasPrefix("/share/") else {
-            return fail("That doesn’t look like an invite link.")
-        }
+        guard let key = GroupKey(link: link.trimmed) else { return fail("That doesn’t look like an invite link.") }
+        let link = key.link
         guard !signedIn else {
             guard link != state?.group.invite else { return }
             return fail("You’re already in a group. Leave it from Settings before joining another.")

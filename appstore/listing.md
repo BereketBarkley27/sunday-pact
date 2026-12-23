@@ -39,7 +39,7 @@ YOUR YEAR
 • Widgets for your tree and the days until Sunday
 • Light and dark looks
 
-Sunday Pact has no ads and does not track you. Groups are shared through iCloud, so everyone needs to be signed in to iCloud on their iPhone. The person who starts a group needs a little free iCloud storage.
+Sunday Pact has no ads and does not track you. Groups are shared through iCloud, so everyone needs to be signed in to iCloud on their iPhone. It uses none of your iCloud storage.
 
 ## Screenshots, in order
 

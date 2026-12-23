@@ -60,7 +60,7 @@ struct SettingsView: View {
         .confirmationDialog("Leave \(store.state?.group.name ?? "the group")?", isPresented: $leaving, titleVisibility: .visible) {
             Button("Leave and delete my data", role: .destructive) { Task { await store.leave() } }
         } message: {
-            Text("This deletes your resolutions, notes and replies. It can’t be undone." + (store.keepsSpace ? " The group carries on for your friends, kept in your iCloud." : ""))
+            Text("This deletes your resolutions, notes and replies. It can’t be undone.")
         }
     }
 

@@ -11,7 +11,8 @@ import Foundation
         ("Sam", ["Work out every week", "Launch my portfolio"]), ("Maya", ["Run every week", "Cook at home more", "Learn Spanish"]),
         ("Theo", ["Stop scrolling in bed", "Read every night"]), ("Priya", ["Save $5,000", "Finish my novel"]), ("Jo", ["Run more often", "Read more"]),
     ]
-    static let place = Place(zone: "sample", owner: "sample", me: "Sam")
+    static let place = Place(key: key, me: "Sam")
+    private static let key = GroupKey(String(repeating: "A", count: 43))!
 
     init?(_ stage: String?) {
         guard let stage else { return nil }
@@ -29,8 +30,8 @@ import Foundation
         let early = stage == "midweek" ? "2026-12-08" : "2026-12-29"
         let first = stage == "before" ? "2027-01-10" : stage == "midweek" ? "2026-12-13" : "2027-01-03"
         var pact = Pact(group: .init(name: "The Sunday crew", stake: "Post a karaoke video", tz: "America/New_York", first: first), members: [],
-                        invite: "https://www.icloud.com/share/sample")
-        func act(_ who: String, _ change: PactChange, _ at: Date) { do { _ = try pact.apply(change, by: who, now: at) } catch { print("sample:", who, error) } }
+                        invite: key.link)
+        func act(_ who: String, _ change: PactChange, _ at: Date) { do { try pact.apply(change, by: who, now: at) } catch { print("sample:", who, error) } }
         func post(_ who: String, _ note: String, _ kept: [Bool], _ at: Date) {
             let entries = pact.rounds(at).last?.slot(who)?.entries ?? []
             act(who, .checkIn(zip(entries, kept).map { .init(goal: $0.goal, kept: $1, plan: $1 ? nil : "same") }, note: note), at)
@@ -80,21 +81,21 @@ import Foundation
     }
 
     func find() async throws -> Place? { away ? nil : Self.place }
-    func start(key: String, group: GroupRecord, name: String, now: Date) async throws -> Place {
+    func start(_ key: GroupKey, group: GroupRecord, name: String, now: Date) async throws -> Place {
         pact = Pact(group: group, members: [], invite: pact.invite)
         try pact.join(id: "Sam", name: name, now: now)
         return Self.place
     }
-    func look(_ link: URL) async throws -> (Place, Pact) {
-        guard link.lastPathComponent == "sample" else { throw PactError("This invite link doesn’t work. Ask your friend for a new one.", .badInvite) }
-        return (Place(zone: "sample", owner: "sample", me: ""), pact)
+    func look(_ key: GroupKey) async throws -> (Place, Pact) {
+        guard key == Self.key else { throw PactError("This invite link doesn’t work. Ask your friend for a new one.", .badInvite) }
+        return (Place(key: key, me: ""), pact)
     }
     func join(_ place: Place, name: String, now: Date) async throws -> Place {
         try pact.join(id: "me", name: name, now: now)
-        return Place(zone: "sample", owner: "sample", me: "me")
+        return Place(key: place.key, me: "me")
     }
     func load(_ place: Place) async throws -> Pact { pact }
-    func save(_ ids: Set<String>, of pact: Pact, in place: Place) async throws { self.pact = pact }
+    func save(_ pact: Pact, in place: Place) async throws { self.pact = pact }
     func leave(_ place: Place, last: Bool) async throws {}
     func report(_ words: String, reason: String) async throws { print("report:", reason, words) }
     func banned(_ me: String) async -> Bool { false }

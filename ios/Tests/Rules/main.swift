@@ -1,5 +1,5 @@
 // Checks the group's rules without a phone:
-// swiftc ios/SundayPact/{Models,Records,Words,Rules}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+// swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
 import Foundation
 
 var failures = 0
@@ -26,7 +26,7 @@ struct World {
     /// nil when it worked, or what went wrong.
     @discardableResult mutating func go(_ who: String, _ change: PactChange) -> String? {
         now += 1
-        do { _ = try pact.apply(change, by: who, now: now); return nil } catch { return error.localizedDescription }
+        do { try pact.apply(change, by: who, now: now); return nil } catch { return error.localizedDescription }
     }
 
     @discardableResult mutating func post(_ who: String, _ kept: Bool..., note: String = "Honest note", plan: String = "same", weekly: String? = nil) -> String? {
@@ -56,7 +56,7 @@ w.post("Ben", true, true)
 check("posting opens everything", w.see("Ben").round?.kept == 3 && w.person("Ana", seenBy: "Ben")?.note == "Honest note" && w.see("Ben").streak.first?.bloom == true)
 check("a check-in can't be posted twice", w.post("Ben", true, true) != nil)
 w.go("Ana", .editGoal(w.see("Ana").goals[0].id, hidden: true))
-check("a private resolution shows only its result", w.person("Ana", seenBy: "Ben")?.promises[0].text == "Private promise" && !w.text("Ben").contains("Do it 3 times\",\"text\":\"Work out")
+check("a private resolution shows only its result", w.person("Ana", seenBy: "Ben")?.promises[0].text == "Private promise" && !String(data: try! JSONEncoder().encode(w.person("Ana", seenBy: "Ben")), encoding: .utf8)!.contains("Work out")
     && w.person("Ana", seenBy: "Ben")?.promises[0].kept == true)
 
 // History never changes
@@ -96,6 +96,23 @@ check("only the person who started the group can remove someone", l.go("Ben", .r
 check("someone removed is signed out", (try? l.pact.state(for: "Cy", now: l.now)) == nil && l.go("Cy", .rest(true)) != nil)
 check("someone removed can't come back with the old link", (try? l.pact.join(id: "Cy.2", name: "Cy", now: l.now)) == nil)
 l.go("Ana", .remove("Ana"))
+check("a removal is written only by whoever did it, and every phone carries it out", { () -> Bool in
+    var w = World("Ana", "Ben", "Cy")
+    let before = w.pact.member("Cy")!, now = w.now.addingTimeInterval(60)
+    try! w.pact.apply(.remove("Cy"), by: "Ana", now: now)
+    var other = Pact(group: w.pact.group, members: [w.pact.member("Ana")!, w.pact.member("Ben")!, before])
+    other.settle()
+    let once = other
+    other.settle()
+    return other.members == w.pact.members && other.members == once.members && other.member("Cy")!.removed == true && other.member("Cy")!.name == "Former member"
+}())
+check("a removal by someone who doesn't run the group does nothing", { () -> Bool in
+    var w = World("Ana", "Ben", "Cy")
+    let i = w.pact.members.firstIndex { $0.id == "Ben" }!
+    w.pact.members[i].removals = [.init(who: "Ana", at: w.now.addingTimeInterval(60)), .init(who: "Cy", at: w.now.addingTimeInterval(60))]
+    w.pact.settle()
+    return w.pact.crew.count == 3
+}())
 let kept = String(data: try! JSONEncoder().encode(l.pact.member("Ana")), encoding: .utf8)!
 check("leaving erases every word, not only from the screen", !kept.contains("Bye now") && !kept.contains("portfolio") && !kept.contains("\"name\":\"Ana\"") && l.see("Ben").me.creator)
 check("a Sunday already posted still counts", l.see("Ben").round?.total == 4)
@@ -125,6 +142,17 @@ s.members.reverse()
 check("the order records arrive in doesn't matter", one == (try! JSONEncoder().encode(try! s.state(for: "Cy", now: b.now))).count && s.rounds(b.now).last?.slots.map(\.buddy) == b.pact.rounds(b.now).last?.slots.map(\.buddy))
 let copy = try! JSONDecoder().decode([MemberRecord].self, from: JSONEncoder().encode(b.pact.members))
 check("records survive the trip to iCloud and back", copy == b.pact.members)
+
+// Keys and invite links
+let secret = GroupKey("mZ0Wq3n8R5tYb1uKc7dLfE2xPzJvHsAiG4oNQ6rTUeM")!, other = GroupKey(String(repeating: "A", count: 43))!
+let record = b.pact.member("Ana")!, sealed = try! secret.seal(record, as: "seat-1")
+check("a sealed record opens with the group's key", secret.open(sealed, as: "seat-1") == record)
+check("nobody else can read it", (other.open(sealed, as: "seat-1") as MemberRecord?) == nil && sealed.range(of: Data("Ana".utf8)) == nil)
+check("a record can't be moved to another place", (secret.open(sealed, as: "seat-2") as MemberRecord?) == nil)
+check("a changed record doesn't open", { var bad = sealed; bad[bad.count - 1] ^= 1; return (secret.open(bad, as: "seat-1") as MemberRecord?) == nil }())
+check("the storage place gives nothing away", secret.place.count == 64 && secret.place != other.place && !secret.link.contains(secret.place))
+check("an invite link carries the key", GroupKey(link: secret.link) == secret && GroupKey(link: "sundaypact://join#" + secret.text) == secret)
+check("other links are turned down", ["", "https://example.com/join.html#" + secret.text, "https://bereketbarkley27.github.io/sunday-pact/join.html", "https://bereketbarkley27.github.io/sunday-pact/join.html#short", "https://www.icloud.com/share/abc"].allSatisfy { GroupKey(link: $0) == nil })
 
 // Old words don't pile up
 var t = World("Ana", "Ben")

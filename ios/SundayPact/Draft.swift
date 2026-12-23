@@ -17,8 +17,8 @@ struct Draft: Codable, Equatable {
     var group = ""
     var stake = ""
     var first = Day.upcomingSundays()[0]
-    var invite: String? { didSet { if invite != oldValue { key = Draft.newKey() } } }  // the iCloud invite link
-    var key = Draft.newKey()  // names the new group, so a retry can't start a second one
+    var invite: String? { didSet { if invite != oldValue { key = Draft.newKey() } } }  // the invite link
+    var key = Draft.newKey()  // the new group’s key, made here so a retry can't start a second one
 
     var written: Bool { !resolution.trimmed.isEmpty && !weekly.trimmed.isEmpty }
 

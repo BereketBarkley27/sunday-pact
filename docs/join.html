@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Join my group on Sunday Pact">
+<meta property="og:description" content="Keep your resolutions together.">
+<title>Join a group · Sunday Pact</title>
+<link rel="stylesheet" href="policy.css">
+</head>
+<body>
+<main>
+<h1>Your friends saved you a spot</h1>
+<p>Get Sunday Pact on your iPhone first, then come back to this link and open it in the app.</p>
+<p><a class="button" id="open" href="sundaypact://join">Open Sunday Pact</a></p>
+<p class="note">Nothing happens? In the app, tap “I have an invite” and paste this link.</p>
+<p class="note" id="broken" hidden>This link is missing a piece. Ask your friend to send it again.</p>
+</main>
+<script>
+// The part after the # is the group's key. Browsers never send it anywhere, and this page only hands it to the app.
+if (/^#[\w-]{43}$/.test(location.hash)) document.getElementById("open").href = "sundaypact://join" + location.hash
+else { document.getElementById("open").parentNode.hidden = true; document.getElementById("broken").hidden = false }
+</script>
+</body>
+</html>

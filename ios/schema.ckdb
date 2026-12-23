@@ -6,14 +6,14 @@ DEFINE SCHEMA
         "___recordID" REFERENCE,
         data          BYTES,
         GRANT WRITE TO "_creator",
-        GRANT CREATE TO "_icloud"
+        GRANT READ, CREATE TO "_icloud"
     );
 
     RECORD TYPE "Member" (
         "___recordID" REFERENCE,
         data          BYTES,
         GRANT WRITE TO "_creator",
-        GRANT CREATE TO "_icloud"
+        GRANT READ, CREATE TO "_icloud"
     );
 
     RECORD TYPE Report (

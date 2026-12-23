@@ -72,6 +72,20 @@ struct Pact {
     var crew: [MemberRecord] { everyone.filter { $0.left == nil } }
     func member(_ id: String) -> MemberRecord? { members.first { $0.id == id } }
 
+    /// Someone who comes back after leaving gets a new id: theirs, then a dot and a number.
+    static func person(_ id: String) -> String { id.components(separatedBy: ".")[0] }
+
+    /// Carries out the removals, which are written in the record of whoever ran the group at the time.
+    mutating func settle() {
+        let removals = everyone.flatMap { m in m.removals.map { (by: m.id, $0.who, $0.at) } }.sorted { ($0.2, $0.1) < ($1.2, $1.1) }
+        for (by, who, at) in removals {
+            guard by != who, by == everyone.first(where: { $0.joined <= at && $0.left.map { $0 >= at } ?? true })?.id,
+                  let i = members.firstIndex(where: { $0.id == who }) else { continue }
+            if members[i].left.map({ $0 > at }) ?? true { members[i].erase(at: at) }
+            members[i].removed = true
+        }
+    }
+
     /// Everyone I blocked, and everyone who blocked me.
     func apart(from me: String) -> Set<String> {
         let mine = Set((member(me)?.blocks ?? []).filter { $0.until == nil }.map(\.who))
@@ -294,8 +308,8 @@ struct Pact {
 
     /// A new person, if there is room and the name is free.
     mutating func join(id: String, name: String, now: Date) throws {
-        let name = try Pact.kind(name, 24), person = id.components(separatedBy: ".")[0]
-        guard !members.contains(where: { $0.removed == true && $0.id.components(separatedBy: ".")[0] == person }) else { throw PactError("You were removed from this group.") }
+        let name = try Pact.kind(name, 24), person = Pact.person(id)
+        guard !members.contains(where: { $0.removed == true && Pact.person($0.id) == person }) else { throw PactError("You were removed from this group.") }
         guard crew.count < Pact.mostMembers else { throw PactError("This group is full.") }
         guard !crew.contains(where: { $0.name.lowercased() == name.lowercased() }) else { throw PactError("Someone in the group already uses that name.") }
         members.append(MemberRecord(id: id, name: name, joined: now))
@@ -309,7 +323,7 @@ struct Pact {
     }
 
     /// Checks one change by `me` and makes it. Returns the ids of the records to save.
-    mutating func apply(_ change: PactChange, by me: String, now: Date) throws -> Set<String> {
+    mutating func apply(_ change: PactChange, by me: String, now: Date) throws {
         guard let at = members.firstIndex(where: { $0.id == me && $0.left == nil }) else { throw PactError("You’re no longer in this group.", .signedOut) }
         var mine = members[at]
         let rounds = rounds(now), r = rounds.last, slot = r?.slot(me)
@@ -398,13 +412,14 @@ struct Pact {
         case .remove(let who):
             guard who == me || me == crew.first?.id else { throw PactError("Only the person who started the group can do that.") }
             guard let i = members.firstIndex(where: { $0.id == who && $0.left == nil }) else { throw PactError("They already left.") }
-            members[i].erase(at: now)
-            if who != me { members[i].removed = true }
-            return [who]
+            if who == me { members[i].erase(at: now) } else {
+                members[at].removals.append(.init(who: who, at: now))
+                settle()
+            }
+            return
         }
         if let r { mine.tidy(before: now.addingTimeInterval(-35 * 86400), sunday: r.sunday) }
         members[at] = mine
-        return [me]
     }
 
     /// What the reporter can see of this person's words, and nothing more.

@@ -8,9 +8,9 @@ An iPhone app for keeping New Year's resolutions with friends. Everyone promises
 
 ## How sharing works
 
-There is no server. Each group is one zone in the iCloud of whoever started it, shared by an invite link. Each phone writes only its own person's record, and works out the rest (buddies, the tree, streaks, badges) by the same rules, in `ios/SundayPact/Rules.swift`.
+There is no server. Groups are kept in the app's own iCloud storage (the CloudKit public database), so they use nobody's iCloud plan. Anyone signed in to iCloud could ask for those records, so each phone encrypts them first, with a key that is only in the invite link (`GroupKey.swift`). iCloud lets only the person who made a record change it. Each phone writes only its own person's record, and works out the rest (buddies, the tree, streaks, badges) by the same rules, in `ios/SundayPact/Rules.swift`.
 
-Everyone in a group can technically read its whole iCloud space. "Hidden until you post" is kept by the app, not by a lock.
+Everyone in a group has the key to all of it. "Hidden until you post" is kept by the app, not by a lock.
 
 ## Try it
 
@@ -22,7 +22,7 @@ Run the app from Xcode with the launch arguments `-demo sunday -finishedSetup YE
 
 ```bash
 mkdir -p build
-swiftc ios/SundayPact/{Models,Records,Words,Rules}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
 swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/Reminders/main.swift -o build/plan && build/plan
 ```
 
@@ -38,7 +38,7 @@ server/.venv/bin/python -W ignore ios/Tests/Compare/compare.py
 1. In Xcode, choose your team for both targets, `SundayPact` and `SundayPactWidgets`, under Signing & Capabilities. This registers the iCloud container `iCloud.app.sundaypact.ios` and the App Group `group.app.sundaypact.ios`.
 2. In CloudKit Console, import `ios/schema.ckdb` into Development, give your own account the `owner` role, then deploy the schema to Production.
 3. Try a group on two phones with two Apple Accounts. The simulator checks everything except iCloud.
-4. Put the contact email in `docs/privacy.html` and `docs/rules.html`, read both pages, and turn on GitHub Pages for the `docs` folder. The app links to them there.
+4. Put the contact email in `docs/privacy.html` and `docs/rules.html`, read both pages, and turn on GitHub Pages for the `docs` folder. The app links to them there, and invite links open `docs/join.html`.
 
 ## Reports
 

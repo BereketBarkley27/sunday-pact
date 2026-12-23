@@ -1,7 +1,8 @@
 import Foundation
 
 /// What the group keeps in iCloud: one record for the group, and one for each person.
-/// Each phone writes only its own person's record, so two people can never overwrite each other. Everything else, such as
+/// Each phone writes only its own person's record, so two people can never overwrite each other. Even removing someone is
+/// written in the record of whoever did it, and every phone carries it out. Everything else, such as
 /// buddies, scores and streaks, is worked out from these records the same way on every phone. See Rules.swift.
 struct GroupRecord: Codable, Equatable {
     var name, stake: String
@@ -71,6 +72,11 @@ struct MemberRecord: Codable, Equatable, Identifiable {
         var until: Date?
     }
 
+    struct Removal: Codable, Equatable {
+        let who: String
+        let at: Date
+    }
+
     let id: String
     var name: String
     let joined: Date
@@ -85,6 +91,7 @@ struct MemberRecord: Codable, Equatable, Identifiable {
     var dares: [Dare] = []  // the ones I sent
     var answers: [Answer] = []  // to dares I was sent
     var blocks: [Block] = []
+    var removals: [Removal] = []  // people I removed, while I ran the group
 
     init(id: String, name: String, joined: Date) {
         (self.id, self.name, self.joined) = (id, name, joined)

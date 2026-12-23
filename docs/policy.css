@@ -8,3 +8,4 @@ p, ul { margin: 0 0 12px; }
 ul { padding-left: 20px; }
 a { color: var(--leaf); }
 .note { color: var(--muted); }
+.button { display: inline-block; margin: 12px 0; padding: 13px 24px; border-radius: 14px; background: var(--leaf); color: var(--on-leaf); text-decoration: none; }
