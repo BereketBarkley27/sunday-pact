@@ -9,7 +9,6 @@ struct Leaf: Equatable {
 struct TreeView: View {
     let leaves: [Leaf]
     let bloomed: Bool
-    var onWhite = false  // on a white screen instead of the dark green card
     var paused = false  // something covers the tree, so hold new growth until it can be seen
     var bloomID: String?  // names this bloom, so its loose petals fall once and not on every launch
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -24,28 +23,25 @@ struct TreeView: View {
     private var spots: [CGPoint] { layout.spots }
     private var size: CGFloat { layout.leafSize }
 
-    private var wood: Color { onWhite ? Color(hex: 0x8DBFA5) : .branch }
-    private var fullColor: Color { onWhite ? .leaf : .fresh }
-    private var petals: Color { onWhite ? .fresh : .white }
 
     var body: some View {
         GeometryReader { space in
             let scale = space.size.width / TreeLayout.canvas.width
             ZStack {
-                layout.branches.stroke(wood, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                layout.trunk.stroke(wood, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                layout.branches.stroke(Color.wood, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                layout.trunk.stroke(Color.wood, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                 ForEach(Array(leaves.count..<max(leaves.count, spots.count)), id: \.self) { i in  // a branch nobody has a promise for ends in a bud
-                    Circle().fill(wood).frame(width: 12, height: 12).position(spots[i])
+                    Circle().fill(Color.wood).frame(width: 12, height: 12).position(spots[i])
                 }
                 ForEach(Array(leaves.enumerated()), id: \.offset) { i, leaf in
                     leafView(leaf, index: i).position(spots[i])
                 }
                 ForEach(TreeLayout.flowers.indices, id: \.self) { i in
-                    Flower(petals: petals, open: flowering, delay: flowerDelay + Double(i) * 0.09, calm: calm).position(TreeLayout.flowers[i])
+                    Flower(petals: .petal, open: flowering, delay: flowerDelay + Double(i) * 0.09, calm: calm).position(TreeLayout.flowers[i])
                 }
                 if !calm {
                     ForEach(TreeLayout.flowers.indices, id: \.self) { i in
-                        DriftingPetal(color: petals, order: i, delay: flowerDelay + 0.5, trigger: drifts).position(TreeLayout.flowers[i])
+                        DriftingPetal(color: .petal, order: i, delay: flowerDelay + 0.5, trigger: drifts).position(TreeLayout.flowers[i])
                     }
                 }
             }
@@ -79,10 +75,8 @@ struct TreeView: View {
 
     private func leafFace(_ leaf: Leaf, full: Bool) -> some View {
         ZStack {
-            LeafShape().fill(full ? fullColor : onWhite ? .white : .deep)
-            LeafShape().strokeBorder(full ? fullColor : onWhite ? wood : Color(hex: 0x4F9A76), lineWidth: 2)
-            Text(leaf.letter).font(.custom("Figtree-SemiBold", fixedSize: 13))
-                .foregroundStyle(onWhite ? (full ? Color.white : .leaf) : (full ? Color.deep : .pale))
+            LeafShape().fill(full ? Color.leaf : .pale)
+            Text(leaf.letter).font(.custom("Figtree-Regular", fixedSize: 13)).foregroundStyle(full ? Color.onLeaf : .muted)
         }
     }
 

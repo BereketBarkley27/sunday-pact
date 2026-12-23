@@ -20,7 +20,7 @@ struct PersonMenu: View {
             }
             if canRemove { Button("Remove from group", systemImage: "person.badge.minus", role: .destructive) { removing = true } }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.muted)
+            Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.muted)
                 .frame(width: 44, height: 44).contentShape(.rect)
         }
         .accessibilityLabel("More about \(member.name)")
@@ -55,21 +55,5 @@ struct PersonMenu: View {
 
     private func block(_ on: Bool) {
         Task { await store.change("POST", "/api/block", ["who": member.id, "on": on]) }
-    }
-}
-
-/// The rules, the privacy policy and a way to reach us all live on the web, so there is one copy to keep right.
-struct PolicyLinks: View {
-    var body: some View {
-        HStack(spacing: 20) {
-            link("Group rules", "/rules")
-            link("Privacy", "/privacy")
-            link("Contact", "/rules#contact")
-        }
-        .buttonStyle(TextLink(color: .muted))
-    }
-
-    @ViewBuilder private func link(_ title: String, _ path: String) -> some View {
-        if let url = URL(string: path, relativeTo: API.base)?.absoluteURL { Link(title, destination: url) }
     }
 }

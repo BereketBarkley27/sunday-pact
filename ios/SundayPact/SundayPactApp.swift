@@ -3,12 +3,13 @@ import SwiftUI
 @main
 struct SundayPactApp: App {
     @State private var store = Store()
+    @AppStorage("look") private var look = Look.system
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(look.scheme)
                 .tint(.leaf)
                 .onOpenURL { store.open(link: $0.absoluteString) }
         }
@@ -30,7 +31,7 @@ struct RootView: View {
                 LoadingView()
             }
         }
-        .font(.body(16))
+        .font(.body(15))
         .foregroundStyle(Color.ink)
         .task(id: store.signedIn) { await store.load() }
         .onChange(of: phase) { _, now in
@@ -50,7 +51,7 @@ struct LoadingView: View {
     var body: some View {
         VStack(spacing: 16) {
             if store.loadFailed {
-                Text("Can’t reach Sunday Pact").font(.title(24))
+                Text("Can’t reach Sunday Pact").font(.title(20))
                 Text("Check your connection and try again.").foregroundStyle(Color.muted)
                 Button("Try again") { Task { await store.load() } }.buttonStyle(MainButton())
             } else {
@@ -59,7 +60,7 @@ struct LoadingView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white)
+        .background(Color.page)
     }
 }
 

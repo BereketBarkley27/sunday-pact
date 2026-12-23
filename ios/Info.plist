@@ -28,5 +28,10 @@
 		<string>Figtree-SemiBold.ttf</string>
 		<string>Gabarito-SemiBold.ttf</string>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Page</string>
+	</dict>
 </dict>
 </plist>

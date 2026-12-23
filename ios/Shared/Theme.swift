@@ -5,16 +5,22 @@ extension Color {
         self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
     }
 
-    static let deep = Color(hex: 0x0A4A31)
-    static let leaf = Color(hex: 0x0B6B43)
-    static let fresh = Color(hex: 0x8CF0BC)
-    static let branch = Color(hex: 0x2F8A60)
-    static let mist = Color(hex: 0xE8F4ED)
-    static let pale = Color(hex: 0xC4E3D2)
-    static let ink = Color(hex: 0x0F1A14)
-    static let muted = Color(hex: 0x56675D)
-    static let line = Color(hex: 0xE2E9E4)
-    static let edge = Color(hex: 0xC3D0C8)
+    /// Light and dark are two separate looks. Every color in the app comes from this list, so neither shows up inside the other.
+    init(_ light: UInt32, _ dark: UInt32) {
+        self.init(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dark : light)) })
+    }
+
+    static let page = Color(0xF8FAF8, 0x131916)
+    static let card = Color(0xEDF3EF, 0x1C2520)
+    static let well = Color(0xE0E9E3, 0x29352E)  // fields and quiet buttons, on a page or a card
+    static let leaf = Color(0x2F7655, 0x79BC98)
+    static let onLeaf = Color(0xF8FAF8, 0x14251C)
+    static let pale = Color(0xC9DBD0, 0x34473C)
+    static let wood = Color(0xA9C8B7, 0x42604F)
+    static let petal = Color(0x9AD6B5, 0xD5EBDD)
+    static let ink = Color(0x2A3830, 0xD9E3DD)
+    static let muted = Color(0x586860, 0x96A79D)
+    static let line = Color(0xE3EAE5, 0x26312B)
 }
 
 extension Font {
@@ -28,28 +34,26 @@ struct MainButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.strong(17))
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Color.leaf, in: .rect(cornerRadius: 14))
-            .foregroundStyle(Color.white)
-            .opacity(enabled ? 1 : 0.45)
+            .font(.strong(15))
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(enabled ? Color.leaf : .well, in: .rect(cornerRadius: 14))
+            .foregroundStyle(enabled ? Color.onLeaf : .muted)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
-/// An outlined choice that fills in when picked.
+/// A quiet choice that fills in when picked.
 struct ChoiceButton: ButtonStyle {
     var picked = false
     var soft = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.strong(15))
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(picked ? (soft ? Color(hex: 0xDDF0E5) : .leaf) : .white, in: .rect(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(picked ? Color.leaf : .edge) }
-            .foregroundStyle(picked && !soft ? Color.white : .ink)
+            .font(picked ? .strong(14) : .body(14))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(picked ? (soft ? Color.pale : .leaf) : .well, in: .rect(cornerRadius: 12))
+            .foregroundStyle(picked && !soft ? Color.onLeaf : .ink)
             .contentShape(.rect)
     }
 }
@@ -58,7 +62,7 @@ struct TextLink: ButtonStyle {
     var color = Color.leaf
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.strong(14)).foregroundStyle(color)
+        configuration.label.font(.strong(13)).foregroundStyle(color)
             .frame(minHeight: 44).contentShape(.rect).opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
@@ -72,15 +76,14 @@ struct Field: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.strong(14)).foregroundStyle(Color.muted).accessibilityHidden(true)
-            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color(hex: 0x6C7D73)), axis: lines > 1 ? .vertical : .horizontal)
+            Text(label).font(.body(13)).foregroundStyle(Color.muted).accessibilityHidden(true)
+            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.muted), axis: lines > 1 ? .vertical : .horizontal)
                 .lineLimit(lines, reservesSpace: lines > 1)
-                .font(.body(16))
+                .font(.body(15))
                 .foregroundStyle(Color.ink)
                 .accessibilityLabel(label)
                 .padding(14)
-                .background(.white, in: .rect(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.edge) }
+                .background(Color.well, in: .rect(cornerRadius: 12))
                 .onChange(of: text) { _, new in if new.count > limit { text = String(new.prefix(limit)) } }
         }
     }
@@ -92,13 +95,13 @@ struct Avatar: View {
     var size: CGFloat = 40
 
     private static let looks: [(Color, Color)] = [
-        (.leaf, .white), (Color(hex: 0xCDEBDA), .deep), (Color(hex: 0x2F7F5B), .white), (.fresh, .deep), (Color(hex: 0xE3EFE8), .deep),
+        (.leaf, .onLeaf), (.pale, .ink), (.wood, .ink), (.well, .ink),
     ]
 
     var body: some View {
         let look = Self.looks[abs(index) % Self.looks.count]
         Text(name.prefix(1).uppercased())
-            .font(.custom("Figtree-SemiBold", fixedSize: size * 0.4))
+            .font(.custom("Figtree-Regular", fixedSize: size * 0.4))
             .frame(width: size, height: size)
             .background(look.0, in: .circle)
             .foregroundStyle(look.1)

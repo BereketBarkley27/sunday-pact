@@ -99,7 +99,7 @@ struct TreeWidgetView: View {
             }
         }
         .foregroundStyle(Color.ink)
-        .containerBackground(.white, for: .widget)
+        .containerBackground(Color.card, for: .widget)
     }
 
     private var words: some View {
@@ -116,7 +116,7 @@ struct StillTree: View {
     let bloomed: Bool
 
     var body: some View {
-        let layout = TreeLayout(count: leaves.count), spots = layout.spots, wood = Color(hex: 0x8DBFA5)
+        let layout = TreeLayout(count: leaves.count), spots = layout.spots, wood = Color.wood
         GeometryReader { space in
             ZStack {
                 layout.branches.stroke(wood, style: StrokeStyle(lineWidth: 5, lineCap: .round))
@@ -132,9 +132,9 @@ struct StillTree: View {
                     ForEach(TreeLayout.flowers.indices, id: \.self) { i in
                         ZStack {
                             ForEach(0..<5, id: \.self) { petal in
-                                Circle().fill(Color.fresh).frame(width: 13, height: 13).offset(y: -8).rotationEffect(.degrees(Double(petal) * 72))
+                                Circle().fill(Color.petal).frame(width: 13, height: 13).offset(y: -8).rotationEffect(.degrees(Double(petal) * 72))
                             }
-                            Circle().fill(.white).frame(width: 8, height: 8)
+                            Circle().fill(Color.leaf).frame(width: 8, height: 8)
                         }
                         .position(TreeLayout.flowers[i])
                     }

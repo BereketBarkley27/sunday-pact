@@ -1,104 +1,91 @@
 import SwiftUI
 
-struct GoalList: View {
-    let state: PactState
-    @Environment(Store.self) private var store
-    @State private var draft = ""
-    @State private var opened: Int?
+/// One resolution at a glance: the promise, and the last few Sundays.
+struct GoalCard: View {
+    let goal: Goal
+    let year: Int
+    let today: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(state.goals) { goal in
-                Divider().overlay(Color.line)
-                GoalRow(goal: goal, open: opened == goal.id) {
-                    withAnimation(.snappy) { opened = opened == goal.id ? nil : goal.id }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(goal.text)
+                    Text(goal.paused ? "Paused" : goal.weekly).font(.body(13)).foregroundStyle(Color.muted)
                 }
+                Spacer(minLength: 12)
+                Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 5)
             }
-            if state.goals.count < 3 {
-                HStack(alignment: .bottom, spacing: 8) {
-                    Field(label: state.goals.isEmpty ? "Your first resolution" : "Add another", prompt: "Stop scrolling in bed", text: $draft)
-                        .onSubmit(add).submitLabel(.done)
-                    Button(action: add) {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 50)
-                            .background(Color.mist, in: .rect(cornerRadius: 12))
-                    }
-                    .accessibilityLabel("Add resolution").disabled(draft.trimmed.isEmpty || store.busy)
-                }
-                .padding(.top, 16)
+            .multilineTextAlignment(.leading)
+            HStack(spacing: 5) {
+                ForEach(goal.year.suffix(8), id: \.sunday) { WeekLeaf(week: $0, size: 14) }
+                Text(goal.summary).font(.body(13)).foregroundStyle(goal.kept > 0 ? Color.leaf : .muted).padding(.leading, goal.year.isEmpty ? 0 : 5)
             }
         }
-    }
-
-    private func add() {
-        let text = draft.trimmed
-        guard !text.isEmpty else { return }
-        Task {
-            if await store.change("POST", "/api/goals", ["text": text]) {
-                draft = ""
-                withAnimation(.snappy) { opened = store.state?.goals.last?.id }
-            }
-        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.card, in: .rect(cornerRadius: 18)).contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(goal.text). \(goal.paused ? "Paused" : goal.weekly). \(goal.summary)")
     }
 }
 
-private struct GoalRow: View {
-    let goal: Goal
-    let open: Bool
-    let toggle: () -> Void
+/// Everything about one resolution: its year, its promise, and what to do with it.
+struct GoalPage: View {
+    let id: Int
     @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
     @State private var weekly = ""
     @State private var confirming = false
 
-    private var kind: String {
-        switch goal.shape {
-        case "stop": "Something to stop. Notice what sets it off."
-        case "number": "A number. Keep an eye on your pace."
-        case "project": "A project. Focus on the next step."
-        default: "A habit. Small and steady wins."
-        }
-    }
+    private var goal: Goal? { store.state?.goals.first { $0.id == id } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: toggle) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(goal.text).font(.strong(17))
-                        Text(goal.paused ? "Paused" : goal.weekly).font(.body(15)).foregroundStyle(Color.muted)
+        ScrollView {
+            if let goal, let state = store.state {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(goal.text).font(.title(24)).accessibilityAddTraits(.isHeader)
+                        Text(advice(goal)).foregroundStyle(Color.muted)
                     }
-                    Spacer(minLength: 12)
-                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.muted)
-                        .rotationEffect(.degrees(open ? 180 : 0))
-                }
-                .multilineTextAlignment(.leading).padding(.vertical, 16).contentShape(.rect)
-            }
-            .buttonStyle(.plain).accessibilityHint(open ? "Closes the details" : "Opens the details")
-            if open {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(kind).font(.body(14)).foregroundStyle(Color.muted)
-                    Field(label: "Each week I promise", text: $weekly)
-                    if weekly.trimmed != goal.weekly && !weekly.trimmed.isEmpty {
-                        Button("Save promise") { edit(["weekly": weekly.trimmed]) }.buttonStyle(ChoiceButton(picked: true))
+                    YearCard(goal: goal, year: state.year)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Field(label: "Each week I promise", text: $weekly)
+                        if weekly.trimmed != goal.weekly && !weekly.trimmed.isEmpty {
+                            Button("Save promise") { edit(["weekly": weekly.trimmed]) }.buttonStyle(ChoiceButton(picked: true)).disabled(store.busy)
+                        }
                     }
-                    Toggle("Keep the words private", isOn: Binding(get: { goal.hidden }, set: { edit(["hidden": $0]) }))
-                        .font(.body(15)).tint(.leaf)
-                    HStack {
-                        Button(goal.paused ? "Start again" : "Pause") { edit(["status": goal.paused ? "active" : "paused"]) }
-                            .buttonStyle(TextLink())
-                        Spacer()
-                        Button("Remove") { confirming = true }.buttonStyle(TextLink(color: .muted))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Keep the words private", isOn: Binding(get: { goal.hidden }, set: { edit(["hidden": $0]) })).tint(.leaf)
+                        Text("Friends still see whether you kept it.").font(.body(13)).foregroundStyle(Color.muted)
+                    }
+                    HStack(spacing: 8) {
+                        Button(goal.paused ? "Start again" : "Pause") { edit(["status": goal.paused ? "active" : "paused"]) }.buttonStyle(ChoiceButton())
+                        Button("Remove") { confirming = true }.buttonStyle(ChoiceButton())
                     }
                 }
-                .padding(14).background(Color(hex: 0xF4F8F5), in: .rect(cornerRadius: 14)).padding(.bottom, 16)
+                .padding(20)
+                .onChange(of: goal.weekly, initial: true) { _, new in weekly = new }
             }
         }
-        .onChange(of: goal.weekly, initial: true) { _, new in weekly = new }
-        .confirmationDialog("Remove “\(goal.text)”?", isPresented: $confirming, titleVisibility: .visible) {
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color.page)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: goal == nil) { _, gone in if gone { dismiss() } }
+        .confirmationDialog("Remove “\(goal?.text ?? "")”?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { edit(["status": "dropped"]) }
         }
     }
 
+    private func advice(_ goal: Goal) -> String {
+        switch goal.shape {
+        case "stop": "Notice what sets it off."
+        case "number": "Keep an eye on your pace."
+        case "project": "Focus on the next step."
+        default: "Small and steady wins."
+        }
+    }
+
     private func edit(_ change: [String: Any]) {
-        Task { await store.change("PATCH", "/api/goals/\(goal.id)", change) }
+        Task { await store.change("PATCH", "/api/goals/\(id)", change) }
     }
 }

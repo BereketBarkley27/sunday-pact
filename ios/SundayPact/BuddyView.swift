@@ -15,35 +15,35 @@ struct BuddyView: View {
                 if let buddy {
                     about(buddy)
                 } else {
-                    Text("Your buddy").font(.title(30))
+                    Text("Your buddy").font(.title(24))
                     Text(state.members.count < 2 ? "Buddies start once a friend joins the group." : "Buddies are picked each Sunday. Yours will be here on \(Day.long(state.next)).")
                         .foregroundStyle(Color.muted)
                 }
                 if let watcher = state.round?.watcher {
-                    Text("\(watcher.name) is checking on you. Buddies rotate every Sunday.").font(.body(14)).foregroundStyle(Color.muted)
+                    Text("\(watcher.name) is checking on you. Buddies rotate every Sunday.").font(.body(13)).foregroundStyle(Color.muted)
                 }
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
         .refreshable { await store.load() }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.white)
+        .background(Color.page)
     }
 
     private func pairStreak(_ buddy: Person) -> some View {
         let run = state.round?.buddy?.streak ?? 0
         return HStack(spacing: 14) {
-            Text("\(run)").font(.title(22)).contentTransition(.numericText())
-                .frame(width: 48, height: 48).foregroundStyle(run > 0 ? Color.white : .leaf)
+            Text("\(run)").font(.title(18)).contentTransition(.numericText())
+                .frame(width: 48, height: 48).foregroundStyle(run > 0 ? Color.onLeaf : .ink)
                 .background(run > 0 ? Color.leaf : .pale, in: LeafShape())
             VStack(alignment: .leading, spacing: 2) {
-                Text("Your streak with \(buddy.name)").font(.strong(16))
+                Text("Your streak with \(buddy.name)").font(.strong(15))
                 Text(run == 0 ? "Both post this week to start one." : run == 1 ? "You both posted. Keep it going." : "You both posted \(run) times in a row.")
-                    .font(.body(14)).foregroundStyle(Color.muted)
+                    .font(.body(13)).foregroundStyle(Color.muted)
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.mist, in: .rect(cornerRadius: 18))
+        .background(Color.card, in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Your streak with \(buddy.name): \(run)")
     }
@@ -52,25 +52,25 @@ struct BuddyView: View {
         HStack(spacing: 14) {
             Avatar(name: buddy.name, index: state.members.firstIndex { $0.id == buddy.id } ?? 0, size: 56)
             VStack(alignment: .leading) {
-                Text(buddy.name).font(.strong(17))
-                Text("Your buddy this week").font(.body(14)).foregroundStyle(Color.muted)
+                Text(buddy.name).font(.strong(15))
+                Text("Your buddy this week").font(.body(13)).foregroundStyle(Color.muted)
             }
             Spacer()
             if let member = state.members.first(where: { $0.id == buddy.id }) { PersonMenu(member: member).padding(.trailing, -12) }
         }
         pairStreak(buddy)
-        Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(28))
+        Text(buddy.posted ? "\(buddy.name) posted their week" : sent != nil ? "Sent. Your part is done." : "\(buddy.name) hasn’t posted yet").font(.title(21))
         VStack(spacing: 0) {
             ForEach(Array(buddy.promises.enumerated()), id: \.offset) { _, promise in
                 Divider().overlay(Color.line)
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(promise.text).font(.strong(16))
-                        if !promise.weekly.isEmpty { Text(promise.weekly).font(.body(14)).foregroundStyle(Color.muted) }
+                        Text(promise.text).font(.strong(15))
+                        if !promise.weekly.isEmpty { Text(promise.weekly).font(.body(13)).foregroundStyle(Color.muted) }
                     }
                     Spacer()
                     Text(promise.kept == nil ? (buddy.posted ? "Hidden" : "No update") : promise.kept == true ? "Kept" : "Not this week")
-                        .font(.body(15)).foregroundStyle(promise.kept == true ? Color.leaf : .muted)
+                        .font(.body(14)).foregroundStyle(promise.kept == true ? Color.leaf : .muted)
                 }
                 .padding(.vertical, 12)
             }
@@ -79,19 +79,19 @@ struct BuddyView: View {
         if buddy.posted {
             if sent != nil {
                 HStack(spacing: 14) {
-                    Image(systemName: "bubble.left.fill").foregroundStyle(Color.deep).frame(width: 52, height: 52).background(Color.fresh, in: LeafShape())
+                    Image(systemName: "bubble.left.fill").foregroundStyle(Color.onLeaf).frame(width: 46, height: 46).background(Color.leaf, in: LeafShape())
                     VStack(alignment: .leading) {
-                        Text("You checked in, they showed up").font(.title(19))
-                        Text("That’s what a buddy is for").font(.body(15)).foregroundStyle(Color.pale)
+                        Text("You checked in, they showed up").font(.title(16))
+                        Text("That’s what a buddy is for").font(.body(14)).foregroundStyle(Color.muted)
                     }
                 }
-                .padding(18).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.white)
-                .background(Color.deep, in: .rect(cornerRadius: 20))
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.card, in: .rect(cornerRadius: 18))
             }
             Button("See the group’s week", action: openWeek).buttonStyle(MainButton())
         } else if let sent {
-            Text(sent).padding(14).background(Color.mist, in: .rect(cornerRadius: 18)).frame(maxWidth: .infinity, alignment: .trailing)
-            Text("\(buddy.name) sees this when they open the app. A text gets there faster.").font(.body(15)).foregroundStyle(Color.muted)
+            Text(sent).padding(14).background(Color.card, in: .rect(cornerRadius: 18)).frame(maxWidth: .infinity, alignment: .trailing)
+            Text("\(buddy.name) sees this when they open the app. A text gets there faster.").font(.body(14)).foregroundStyle(Color.muted)
             ShareLink(item: sent) { Text("Text it too") }.buttonStyle(MainButton())
         } else {
             Text("You’re their buddy, so this one is yours.").foregroundStyle(Color.muted)

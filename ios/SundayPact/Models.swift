@@ -16,6 +16,14 @@ struct PactState: Decodable {
     let review: Review?
     let quiet: Int  // Sundays in a row without a post, before this one
 
+    func index(of id: Int) -> Int { members.firstIndex { $0.id == id } ?? 0 }
+
+    /// One open dare per friend at a time.
+    func canDare(_ id: Int) -> Bool {
+        guard id != me.id, round != nil, let friend = members.first(where: { $0.id == id }) else { return false }
+        return !dares.contains { !$0.mine && $0.to == friend.name }
+    }
+
     var onBreak: Bool { !goals.isEmpty && goals.allSatisfy(\.paused) }
 }
 
@@ -51,6 +59,9 @@ struct Goal: Decodable, Identifiable {
 
     var kept: Int { year.filter { $0.kept == true }.count }
     var answered: Int { year.filter { $0.kept != nil }.count }
+    var summary: String {
+        answered == 0 ? "Your first leaf is waiting" : "Kept \(kept) of \(answered) \(answered == 1 ? "week" : "weeks")"
+    }
     var paused: Bool { status == "paused" }
 }
 

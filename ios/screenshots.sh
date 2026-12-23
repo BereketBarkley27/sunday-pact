@@ -26,10 +26,10 @@ xcrun simctl bootstatus "$phone" -b >/dev/null  # starts it unless it is already
 xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/SundayPact.app
 shoot() {  # name, demo stage, tab, extra launch arguments
   local token; token=$(token_for "$2")
-  local args=(); [ -n "$token" ] && args=(-debugToken "$token" -finishedSetup YES -badges off -startTab "$3")
+  local args=(); [ -n "$token" ] && args=(-debugToken "$token" -finishedSetup YES -badges off -look light -startTab "$3")
   args+=("${@:4}")
   xcrun simctl launch --terminate-running-process "$phone" app.sundaypact.ios ${args[@]+"${args[@]}"} >/dev/null
-  sleep 4  # the app takes a moment to open, and the tree to grow
+  sleep 3.5  # the app takes a moment to open, and the tree to grow
   xcrun simctl io "$phone" screenshot "shots/$1.png" >/dev/null
 }
 code=$(curl -fs -H "Authorization: Bearer $(token_for before)" http://127.0.0.1:8000/api/state | python3 -c "import json,sys; print(json.load(sys.stdin)['group']['invite'].split('/')[-1])")
@@ -49,7 +49,13 @@ shoot 12-share before week -finishedSetup NO -onboardingStep share
 shoot 13-remind before week -finishedSetup NO -onboardingStep remind
 shoot 14-midweek midweek week
 shoot 15-streak midweek buddy
-shoot 16-year april me
+shoot 16-year april me -open goal
 shoot 17-review review week -reviewed none
 shoot 18-away away week
+shoot 19-friend bloom week -open friend
+shoot 20-tree bloom week -open tree
+shoot 21-group bloom me -open group
+shoot 22-settings bloom me -open settings
+shoot 23-dark-week bloom week -look dark
+shoot 24-dark-me april me -look dark
 rm shots/0-warmup.png

@@ -1,36 +1,24 @@
 import SwiftUI
 
-/// A year of Sundays for each resolution: twelve months across, one leaf a week.
-struct YearView: View {
-    let state: PactState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Your \(String(state.year))").font(.title(22))
-                Spacer()
-                Text("Only you see this").font(.body(14)).foregroundStyle(Color.muted)
-            }
-            ForEach(state.goals) { YearCard(goal: $0, months: Day.sundays(in: state.year)) }
-        }
-    }
-}
-
-private struct YearCard: View {
+/// A year of Sundays for one resolution: twelve months across, one leaf a week.
+struct YearCard: View {
     let goal: Goal
-    let months: [[String]]
+    let year: Int
+
+    private var months: [[String]] { Day.sundays(in: year) }
 
     var body: some View {
         let weeks = Dictionary(goal.year.map { ($0.sunday, $0) }) { $1 }
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(goal.text).font(.strong(16))
-                Text(summary).font(.body(14)).foregroundStyle(Color.muted)
+            HStack {
+                Text(goal.summary)
+                Spacer()
+                Text("Only you see this").font(.body(13)).foregroundStyle(Color.muted)
             }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(months.indices, id: \.self) { i in
                     VStack(spacing: 5) {
-                        Text(Day.monthLetters[i]).font(.custom("Figtree-SemiBold", fixedSize: 11)).foregroundStyle(Color.muted)
+                        Text(Day.monthLetters[i]).font(.custom("Figtree-Regular", fixedSize: 11)).foregroundStyle(Color.muted)
                         ForEach(months[i], id: \.self) { WeekLeaf(week: weeks[$0]) }
                     }
                     .frame(maxWidth: .infinity)
@@ -38,17 +26,13 @@ private struct YearCard: View {
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.mist, in: .rect(cornerRadius: 18))
+        .background(Color.card, in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(goal.text). \(summary)")
-    }
-
-    private var summary: String {
-        goal.answered == 0 ? "Your first leaf is waiting" : "Kept \(goal.kept) of \(goal.answered) \(goal.answered == 1 ? "week" : "weeks")"
+        .accessibilityLabel("\(goal.text). \(goal.summary)")
     }
 }
 
-/// Filled when kept, outlined when not, a dot when there was no post or the week is still to come.
+/// Green when kept, pale when not, a dot when there was no post or the week is still to come.
 struct WeekLeaf: View {
     let week: Week?
     var size: CGFloat = 16
@@ -58,10 +42,9 @@ struct WeekLeaf: View {
             if week?.kept == true {
                 LeafShape().fill(Color.leaf)
             } else if week?.kept == false {
-                LeafShape().fill(.white)
-                LeafShape().strokeBorder(Color(hex: 0x7FA891), lineWidth: 1.5)
+                LeafShape().fill(Color.pale)
             } else {
-                Circle().fill(week == nil ? Color.pale : Color(hex: 0x8FB3A0)).frame(width: size * 0.3, height: size * 0.3)
+                Circle().fill(week == nil ? Color.pale : Color.wood).frame(width: size * 0.3, height: size * 0.3)
             }
         }
         .frame(width: size, height: size)
@@ -79,34 +62,34 @@ struct ReviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your \(Day.month(review.month))").font(.title(30))
+                    Text("Your \(Day.month(review.month))").font(.title(24))
                     Text(opening).foregroundStyle(Color.muted)
                 }
                 ForEach(review.goals) { line in
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(line.text).font(.strong(17))
+                        Text(line.text).font(.strong(15))
                         HStack(spacing: 8) {
                             ForEach(weeks(line), id: \.sunday) { WeekLeaf(week: $0, size: 26) }
                             Spacer()
-                            Text("\(line.kept) of \(line.of) kept").font(.strong(15)).foregroundStyle(Color.leaf)
+                            Text("\(line.kept) of \(line.of) kept").font(.strong(14)).foregroundStyle(Color.leaf)
                         }
-                        if line.kept * 2 < line.of { Text("Try a smaller promise this month.").font(.body(15)).foregroundStyle(Color.muted) }
+                        if line.kept * 2 < line.of { Text("Try a smaller promise this month.").font(.body(14)).foregroundStyle(Color.muted) }
                     }
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.mist, in: .rect(cornerRadius: 18))
+                    .background(Color.card, in: .rect(cornerRadius: 18))
                     .accessibilityElement(children: .combine)
                 }
             }
             .padding(20).padding(.top, 16)
         }
-        .font(.body(16)).foregroundStyle(Color.ink)
-        .background(Color.white)
+        .font(.body(15)).foregroundStyle(Color.ink)
+        .background(Color.page)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
                 Button("Keep my promises") { dismiss() }.buttonStyle(MainButton())
                 Button("Change something") { dismiss(); change() }.buttonStyle(TextLink())
             }
-            .padding(.horizontal, 20).padding(.top, 12).background(.white)
+            .padding(.horizontal, 20).padding(.top, 12).background(Color.page)
         }
     }
 

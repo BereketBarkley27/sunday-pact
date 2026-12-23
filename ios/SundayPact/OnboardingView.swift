@@ -31,7 +31,7 @@ struct OnboardingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white)
+        .background(Color.page)
         .animation(calm ? nil : .snappy, value: step)
         .task(id: store.draft.invite) { await store.lookUpInvite() }
     }
@@ -42,7 +42,7 @@ struct OnboardingView: View {
         case .link: LinkPage()
         case .resolution: ResolutionPage()
         case .promise: PromisePage()
-        case .group: GroupPage()
+        case .group: StartPage()
         case .join: JoinPage()
         case .sending: SendingPage()
         case .share: SharePage()
@@ -68,8 +68,8 @@ private struct Page<Content: View, Buttons: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(title).font(.title(32)).accessibilityAddTraits(.isHeader)
-                    if !text.isEmpty { Text(text).font(.body(17)).foregroundStyle(Color.muted) }
+                    Text(title).font(.title(25)).accessibilityAddTraits(.isHeader)
+                    if !text.isEmpty { Text(text).font(.body(15)).foregroundStyle(Color.muted) }
                 }
                 content
             }
@@ -80,23 +80,23 @@ private struct Page<Content: View, Buttons: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top) { bar }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 4) { buttons }.padding(.horizontal, 24).padding(.vertical, 12).background(.white)
+            VStack(spacing: 4) { buttons }.padding(.horizontal, 24).padding(.vertical, 12).background(Color.page)
         }
-        .background(Color.white)
+        .background(Color.page)
     }
 
     private var bar: some View {
         HStack(spacing: 8) {
             if back != nil || goBack != nil {
                 Button { if let goBack { goBack() } else if let back { store.draft.step = back } } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).contentShape(.rect)
+                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect)
                 }
                 .foregroundStyle(Color.ink).accessibilityLabel("Back").disabled(store.busy)
             }
             if let at {
                 HStack(spacing: 6) {
                     ForEach(1...count, id: \.self) { i in
-                        Capsule().fill(i <= at ? Color.leaf : .mist).frame(height: 6)
+                        Capsule().fill(i <= at ? Color.leaf : .card).frame(height: 6)
                     }
                 }
                 .padding(.leading, back == nil && goBack == nil ? 12 : 0)
@@ -104,7 +104,7 @@ private struct Page<Content: View, Buttons: View>: View {
             }
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 44).padding(.leading, 12).padding(.trailing, 24).background(.white)
+        .frame(minHeight: 44).padding(.leading, 12).padding(.trailing, 24).background(Color.page)
     }
 }
 
@@ -117,12 +117,12 @@ private struct WelcomePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Sunday Pact").font(.strong(17)).foregroundStyle(Color.leaf)
-                TreeView(leaves: Self.leaves, bloomed: true, onWhite: true)
+                Text("Sunday Pact").font(.strong(15)).foregroundStyle(Color.leaf)
+                TreeView(leaves: Self.leaves, bloomed: true)
                     .frame(maxWidth: 380).frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityHidden(true)
-                Text("Keep your resolutions together").font(.title(36)).accessibilityAddTraits(.isHeader)
+                Text("Keep your resolutions together").font(.title(28)).accessibilityAddTraits(.isHeader)
                 Text("Promise something small each week. On Sunday, find out how your friends really did.")
-                    .font(.body(17)).foregroundStyle(Color.muted)
+                    .font(.body(15)).foregroundStyle(Color.muted)
             }
             .padding(24)
         }
@@ -132,7 +132,7 @@ private struct WelcomePage: View {
                 Button("Get started") { store.draft.step = .resolution }.buttonStyle(MainButton())
                 Button("I have an invite") { store.draft.step = .link }.buttonStyle(TextLink()).frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 24).padding(.vertical, 12).background(.white)
+            .padding(.horizontal, 24).padding(.vertical, 12).background(Color.page)
         }
     }
 }
@@ -162,15 +162,15 @@ private struct ResolutionPage: View {
              back: store.signedIn ? nil : .welcome, goBack: another ? { store.draft.skipThis() } : nil) {
             Field(label: "My resolution", prompt: "Read more books", text: $store.draft.resolution).submitLabel(.done)
             VStack(alignment: .leading, spacing: 8) {
-                Text("Or try one of these").font(.strong(14)).foregroundStyle(Color.muted)
+                Text("Or try one of these").font(.body(13)).foregroundStyle(Color.muted)
                 ForEach(Self.ideas.filter { idea in !store.draft.others.contains { $0.text == idea } }, id: \.self) { idea in
                     Button { store.draft.resolution = idea } label: {
                         HStack(spacing: 12) {
                             LeafShape().fill(store.draft.resolution == idea ? Color.leaf : .pale).frame(width: 14, height: 14)
-                            Text(idea).font(.strong(16)).multilineTextAlignment(.leading)
+                            Text(idea).font(.body(15)).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 16).frame(minHeight: 52).background(Color.mist, in: .rect(cornerRadius: 14)).contentShape(.rect)
+                        .padding(.horizontal, 16).frame(minHeight: 52).background(Color.card, in: .rect(cornerRadius: 14)).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(store.draft.resolution == idea ? .isSelected : [])
@@ -203,29 +203,29 @@ private struct PromisePage: View {
         Page(title: "Now make it small", text: "What can you promise every week, even a busy one?", at: 2, back: .resolution) {
             HStack(spacing: 12) {
                 LeafShape().fill(Color.leaf).frame(width: 18, height: 18)
-                Text(store.draft.resolution.trimmed).font(.strong(17))
+                Text(store.draft.resolution.trimmed).font(.strong(15))
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.mist, in: .rect(cornerRadius: 14))
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: 14))
             Field(label: "Each week I promise", prompt: "Do it once", text: $store.draft.weekly).submitLabel(.done)
             Text("Keep it and a leaf grows on your group’s tree. You can change it any time.")
-                .font(.body(15)).foregroundStyle(Color.muted)
+                .font(.body(14)).foregroundStyle(Color.muted)
             if !store.draft.others.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Also this year").font(.strong(14)).foregroundStyle(Color.muted)
+                    Text("Also this year").font(.body(13)).foregroundStyle(Color.muted)
                     ForEach(store.draft.others, id: \.text) { goal in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(goal.text).font(.strong(16))
-                                Text(goal.weekly).font(.body(14)).foregroundStyle(Color.muted)
+                                Text(goal.text).font(.strong(15))
+                                Text(goal.weekly).font(.body(13)).foregroundStyle(Color.muted)
                             }
                             Spacer(minLength: 0)
                             Button { store.draft.others.removeAll { $0 == goal } } label: {
-                                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.muted)
+                                Image(systemName: "xmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.muted)
                                     .frame(width: 44, height: 44).contentShape(.rect)
                             }
                             .accessibilityLabel("Remove \(goal.text)")
                         }
-                        .padding(.leading, 16).padding(.vertical, 8).background(Color.mist, in: .rect(cornerRadius: 14))
+                        .padding(.leading, 16).padding(.vertical, 8).background(Color.card, in: .rect(cornerRadius: 14))
                     }
                 }
             }
@@ -239,7 +239,7 @@ private struct PromisePage: View {
     }
 }
 
-private struct GroupPage: View {
+private struct StartPage: View {
     @Environment(Store.self) private var store
 
     var body: some View {
@@ -250,19 +250,19 @@ private struct GroupPage: View {
                 Field(label: "Group name", prompt: "The Sunday crew", text: $store.draft.group, limit: 40)
                 Field(label: "If we miss our target, we all have to (optional)", prompt: "Post a karaoke video", text: $store.draft.stake, limit: 100)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("First check in").font(.strong(14)).foregroundStyle(Color.muted).accessibilityHidden(true)
+                    Text("First check in").font(.body(13)).foregroundStyle(Color.muted).accessibilityHidden(true)
                     Menu {
                         Picker("First check in", selection: $store.draft.first) {
                             ForEach(Day.upcomingSundays(), id: \.self) { Text(Day.long($0)).tag($0) }
                         }
                     } label: {
                         HStack {
-                            Text(Day.long(store.draft.first)).font(.body(16)).foregroundStyle(Color.ink)
+                            Text(Day.long(store.draft.first)).font(.body(15)).foregroundStyle(Color.ink)
                             Spacer()
-                            Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.muted)
+                            Image(systemName: "chevron.down").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.muted)
                         }
                         .padding(14).frame(minHeight: 50)
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.edge) }
+                        .background(Color.well, in: .rect(cornerRadius: 12))
                         .contentShape(.rect)
                     }
                     .accessibilityLabel("First check in, \(Day.long(store.draft.first))")
@@ -280,7 +280,7 @@ private struct GroupPage: View {
 private struct Agreement: View {
     var body: some View {
         Text("By continuing, you agree to the [group rules](\(address("/rules"))) and [privacy policy](\(address("/privacy"))).")
-            .font(.body(14)).foregroundStyle(Color.muted).tint(.leaf)
+            .font(.body(13)).foregroundStyle(Color.muted).tint(.leaf)
     }
 
     private func address(_ path: String) -> String { URL(string: path, relativeTo: API.base)?.absoluteString ?? "" }
@@ -295,7 +295,7 @@ private struct JoinPage: View {
             if let found = store.found {
                 HStack(spacing: -8) {
                     ForEach(Array(found.names.enumerated()), id: \.offset) { i, name in
-                        Avatar(name: name, index: i, size: 44).padding(3).background(.white, in: .circle)
+                        Avatar(name: name, index: i, size: 44).padding(3).background(Color.page, in: .circle)
                     }
                 }
                 .padding(.leading, -3)
@@ -326,7 +326,7 @@ private struct SendingPage: View {
     var body: some View {
         VStack(spacing: 16) {
             if let problem = store.deliveryError {
-                Text("Your resolution didn’t send").font(.title(24))
+                Text("Your resolution didn’t send").font(.title(20))
                 Text("You’re in the group, and your words are safe on this phone. \(problem)").foregroundStyle(Color.muted)
                 Button("Try again") { Task { await store.deliver() } }.buttonStyle(MainButton())
                 Button("Change my resolution") { store.draft.step = .resolution }.buttonStyle(TextLink())
@@ -349,7 +349,7 @@ private struct SharePage: View {
         Page(title: "Your tree is planted", text: "Invite your friends. Everyone who joins brings their own leaves.", at: 4) {
             if let state = store.state {
                 TreeView(leaves: state.members.flatMap { m in (0..<m.goals).map { _ in Leaf(letter: m.name.prefix(1).uppercased(), kept: true) } },
-                         bloomed: false, onWhite: true)
+                         bloomed: false)
                     .frame(maxWidth: 380).frame(maxWidth: .infinity)
             }
         } buttons: {

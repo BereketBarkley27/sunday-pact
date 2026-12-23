@@ -64,7 +64,7 @@ struct BadgeCelebration: View {
     var body: some View {
         ZStack {
             if !showing.isEmpty {
-                Color.deep.opacity(0.4).ignoresSafeArea().transition(.opacity)
+                Color.black.opacity(0.35).ignoresSafeArea().transition(.opacity)
                 BadgeCard(badges: showing) { withAnimation(.easeOut(duration: 0.2)) { showing = [] } }
                     .transition(calm ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             }
@@ -96,7 +96,7 @@ private struct BadgeCard: View {
         }
         .padding(24)
         .frame(maxWidth: 340)
-        .background(.white, in: .rect(cornerRadius: 24))
+        .background(Color.page, in: .rect(cornerRadius: 24))
         .padding(24)
         .onAppear { stamped = true }
         .sensoryFeedback(.success, trigger: stamped)
@@ -109,20 +109,20 @@ private struct BadgeCard: View {
         if badges.count == 1, let badge = badges.first {
             VStack(spacing: 6) {
                 stamp(badge, order: 0, size: 104).padding(.vertical, 12)
-                Text("New badge").font(.strong(14)).foregroundStyle(Color.leaf)
-                Text(badge.name).font(.title(28))
-                Text(badge.done).font(.body(16)).foregroundStyle(Color.muted)
+                Text("New badge").font(.strong(13)).foregroundStyle(Color.leaf)
+                Text(badge.name).font(.title(21))
+                Text(badge.done).font(.body(15)).foregroundStyle(Color.muted)
             }
             .multilineTextAlignment(.center).frame(maxWidth: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 18) {
-                Text("\(badges.count) new badges").font(.title(28))
+                Text("\(badges.count) new badges").font(.title(21))
                 ForEach(Array(badges.enumerated()), id: \.element.id) { i, badge in
                     HStack(spacing: 14) {
                         stamp(badge, order: i, size: 52)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(badge.name).font(.strong(17))
-                            Text(badge.done).font(.body(14)).foregroundStyle(Color.muted)
+                            Text(badge.name).font(.strong(15))
+                            Text(badge.done).font(.body(13)).foregroundStyle(Color.muted)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -134,8 +134,8 @@ private struct BadgeCard: View {
 
     /// The badge lands like a rubber stamp.
     private func stamp(_ badge: Badge, order: Int, size: CGFloat) -> some View {
-        Image(systemName: badge.icon).font(.system(size: size * 0.42, weight: .semibold)).frame(width: size, height: size)
-            .foregroundStyle(.white).background(Color.leaf, in: LeafShape())
+        Image(systemName: badge.icon).font(.system(size: size * 0.42, weight: .medium)).frame(width: size, height: size)
+            .foregroundStyle(Color.onLeaf).background(Color.leaf, in: LeafShape())
             .scaleEffect(stamped || calm ? 1 : 1.9)
             .rotationEffect(.degrees(stamped || calm ? 0 : -24))
             .opacity(stamped ? 1 : 0)
