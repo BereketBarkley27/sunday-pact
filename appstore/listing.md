@@ -1,6 +1,6 @@
 # App Store listing
 
-This is what App Store Connect has. Version 1.0 (build 4) was submitted for review on 2026-12-23 and is set to be released by hand once approved. Limits are Apple's: name and subtitle 30 characters, promotional text 170, keywords 100, description 4,000.
+This is what App Store Connect has. Version 1.0 (build 4) has been live on the App Store since 2026-12-25. Version 1.1 (build 5), with goal cards and the year to today, was uploaded for TestFlight on 2026-12-27 and has not been submitted for review. Limits are Apple's: name and subtitle 30 characters, promotional text 170, keywords 100, description 4,000.
 
 **Name:** New Year, New Me
 
