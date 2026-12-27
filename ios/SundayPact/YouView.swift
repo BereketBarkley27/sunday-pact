@@ -7,7 +7,7 @@ struct YouView: View {
     let openToday: () -> Void
     @AppStorage(DayMarks.place) private var saved = Data()
     @Environment(Store.self) private var store
-    @State private var path: [Place] = Launch.opens("settings") ? [.settings] : []
+    @State private var path: [Place] = Launch.opens("settings") || Launch.opens("practice") ? [.settings] : []
     @State private var adding = Launch.opens("add")
     @State private var badge: Badge?
     @State private var badgesIn = false

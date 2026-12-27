@@ -33,6 +33,15 @@ enum Launch {
         false
         #endif
     }
+
+    /// `-practicePart 2`, for pictures. Zero when it isn't given.
+    static func number(_ name: String) -> Int {
+        #if DEBUG
+        UserDefaults.standard.integer(forKey: name)
+        #else
+        0
+        #endif
+    }
 }
 
 /// What the tree means, for anyone who taps it.

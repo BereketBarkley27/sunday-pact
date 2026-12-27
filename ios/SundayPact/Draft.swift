@@ -60,6 +60,11 @@ struct Draft: Codable, Equatable {
 
     static func load() -> Draft {
         #if DEBUG  // lets screenshots open one step: -onboardingStep <step> [-onboardingInvite <code>]
+        if UserDefaults.standard.string(forKey: "onboardingStep") == "practice" {  // with -practiced NO [-practicePart 1...3]
+            var fresh = Draft()
+            fresh.step = .resolution
+            return fresh
+        }
         if let raw = UserDefaults.standard.string(forKey: "onboardingStep"), let step = Step(rawValue: raw) {
             var sample = Draft()
             sample.step = step

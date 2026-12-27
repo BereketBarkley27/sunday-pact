@@ -4,6 +4,7 @@ import SwiftUI
 struct OnboardingView: View {
     @Environment(Store.self) private var store
     @Environment(\.accessibilityReduceMotion) private var calm
+    @AppStorage("practiced") private var practiced = false  // has played or skipped the practice week
     @State private var trail: (from: Int, to: Int)?  // the last two places, so pages know which way they came in
 
     /// How far along this step is. Going back always lands on a smaller number.
@@ -44,10 +45,17 @@ struct OnboardingView: View {
         }
     }
 
+    /// The practice week comes right before the first thing to write, however they got there.
+    private var practicing: Bool {
+        !practiced && !store.signedIn && step == .resolution && store.draft.others.isEmpty && store.draft.resolution.isEmpty
+    }
+
     var body: some View {
         Group {
             if store.signedIn && store.state == nil && step != .sending {
                 LoadingView()
+            } else if practicing {
+                PracticeWeek(back: { store.draft.step = store.draft.invite == nil ? .welcome : .link }) { practiced = true }.transition(.opacity)
             } else {
                 page.id(step).transition(.opacity)
             }
@@ -55,6 +63,7 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.page)
         .animation(calm ? nil : .snappy, value: step)
+        .animation(calm ? nil : .snappy, value: practicing)
         .environment(\.way, way)
         .onAppear { if trail == nil { trail = (place, place) } }
         .onChange(of: place) { old, new in trail = (old, new) }
@@ -93,6 +102,11 @@ private struct Page<Content: View, Buttons: View>: View {
     var at: Int?
     var back: Draft.Step?
     var goBack: (() -> Void)?  // instead of `back`, when going back does more
+    var stage: Int?  // how far the plant has grown by this step; no scene without it
+    var before: Int?  // and by the step before it
+    var friends = 0
+    var sun = GrowScene.day
+    var share: CGFloat = 0.3  // of the screen, for the scene
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
     @Environment(Store.self) private var store
@@ -104,21 +118,26 @@ private struct Page<Content: View, Buttons: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(title).font(.title(25)).accessibilityAddTraits(.isHeader)
-                    if !text.isEmpty { Text(text).font(.body(15)).foregroundStyle(Color.muted) }
+            VStack(spacing: 0) {
+                if let stage {
+                    GrowScene(days: stage, from: way > 0 ? before : nil, friends: friends, sun: sun).scenic(share)
                 }
-                content
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(title).font(.title(25)).accessibilityAddTraits(.isHeader)
+                        if !text.isEmpty { Text(text).font(.body(15)).foregroundStyle(Color.muted) }
+                    }
+                    content
+                }
+                .padding(.horizontal, 24).padding(.vertical, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .geometryGroup()  // rows that are still arriving slide along with the page
+                .offset(x: here || calm ? 0 : CGFloat(way) * 24)  // the page itself fades
             }
-            .padding(.horizontal, 24).padding(.vertical, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .geometryGroup()  // rows that are still arriving slide along with the page
-            .offset(x: here || calm ? 0 : CGFloat(way) * 24)  // the page itself fades
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .top) { bar }
+        .safeAreaInset(edge: .top, spacing: 0) { bar }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) { buttons }.padding(.horizontal, 24).padding(.vertical, 12).background(Color.page)
         }
@@ -151,32 +170,49 @@ private struct Page<Content: View, Buttons: View>: View {
     }
 }
 
+/// The sun comes up, and the plant grows until it flowers.
 private struct WelcomePage: View {
     @Environment(Store.self) private var store
-
-    private static let leaves = zip("SMTPJSMTPJSM", [true, true, false, true, true, true, false, true, true, false, true, true])
-        .map { Leaf(letter: String($0), kept: $1) }
+    @Environment(\.way) private var way
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var up = false
+    @State private var days = -1
+    @State private var flowering = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("New Year, New Me").font(.strong(15)).foregroundStyle(Color.leaf)
-                TreeView(leaves: Self.leaves, bloomed: true)
-                    .frame(maxWidth: 380).frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityHidden(true)
-                Text("Keep your resolutions together").font(.title(28)).accessibilityAddTraits(.isHeader)
-                Text("Promise something small each week. On Sunday, find out how your friends really did.")
-                    .font(.body(15)).foregroundStyle(Color.muted)
+            VStack(alignment: .leading, spacing: 0) {
+                GrowScene(days: days, flowering: flowering, full: 100, sun: up || calm ? GrowScene.day : CGPoint(x: 0.8, y: -0.1)).scenic(0.68)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Keep your resolutions together").font(.title(28)).accessibilityAddTraits(.isHeader).arrive(4)
+                    Text("Promise something small each week. On Sunday, find out how your friends really did.")
+                        .foregroundStyle(Color.muted).arrive(6)
+                }
+                .padding(24)
             }
-            .padding(24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) {
+        .background(alignment: .top) { Color.sky.frame(height: 200).ignoresSafeArea() }  // the sky goes on behind the clock
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 4) {
                 Button("Get started") { store.draft.step = .resolution }.buttonStyle(MainButton())
                 Button("I have an invite") { store.draft.step = .link }.buttonStyle(TextLink()).frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 24).padding(.vertical, 12).background(Color.page)
         }
+        .task { await grow() }
+    }
+
+    private func grow() async {
+        if calm || way < 0 { return (up, days, flowering) = (true, 4, true) }  // seen it already
+        up = true
+        for next in 0...4 {
+            try? await Task.sleep(for: .seconds(next == 0 ? 0.6 : 0.26))
+            guard !Task.isCancelled else { return }
+            days = next
+        }
+        try? await Task.sleep(for: .seconds(0.35))
+        flowering = true
     }
 }
 
@@ -186,7 +222,7 @@ private struct LinkPage: View {
 
     var body: some View {
         Page(title: "Join your friends", text: "Open their invite link on this phone, or paste it here.",
-             back: store.draft.written ? .group : .welcome) {
+             back: store.draft.written ? .group : .welcome, stage: store.draft.written ? 3 : -1, share: 0.44) {
             Field(label: "Invite link", text: $link, limit: 300)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
         } buttons: {
@@ -202,7 +238,8 @@ private struct ResolutionPage: View {
     var body: some View {
         @Bindable var store = store
         Page(title: another ? "What else this year?" : "What do you want to do this year?", text: intro, at: 1,
-             back: store.signedIn ? nil : .welcome, goBack: another ? { store.draft.skipThis() } : nil) {
+             back: store.signedIn ? nil : .welcome, goBack: another ? { store.draft.skipThis() } : nil,
+             stage: store.draft.resolution.trimmed.isEmpty ? -1 : 0, before: -1) {
             Field(label: "My resolution", prompt: "Read more books", text: $store.draft.resolution).submitLabel(.done)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Or try one of these").font(.body(13)).foregroundStyle(Color.muted)
@@ -246,7 +283,8 @@ private struct PromisePage: View {
 
     var body: some View {
         @Bindable var store = store
-        Page(title: "Now make it small", text: "What can you promise every week, even a busy one?", at: 2, back: .resolution) {
+        Page(title: "Now make it small", text: "What can you promise every week, even a busy one?", at: 2, back: .resolution,
+             stage: store.draft.weekly.trimmed.isEmpty ? 0 : 2, before: 0, share: 0.38) {
             HStack(spacing: 12) {
                 LeafShape().fill(Color.leaf).frame(width: 18, height: 18)
                 Text(store.draft.resolution.trimmed).font(.strong(15))
@@ -290,7 +328,7 @@ private struct StartPage: View {
 
     var body: some View {
         @Bindable var store = store
-        Page(title: "Start your group", text: "Up to ten friends share one tree.", at: 3, back: .promise) {
+        Page(title: "Start your group", text: "Up to ten friends share one tree.", at: 3, back: .promise, stage: 3, before: 2, friends: 2) {
             VStack(alignment: .leading, spacing: 18) {
                 Field(label: "Your name", text: $store.draft.name, limit: 24).textContentType(.givenName)
                 Field(label: "Group name", prompt: "The Sunday crew", text: $store.draft.group, limit: 40)
@@ -335,7 +373,8 @@ private struct JoinPage: View {
 
     var body: some View {
         @Bindable var store = store
-        Page(title: store.found.map { "Join \($0.group)" } ?? "Join your friends", text: store.found.map(who) ?? "", at: 3, back: .promise) {
+        Page(title: store.found.map { "Join \($0.group)" } ?? "Join your friends", text: store.found.map(who) ?? "", at: 3, back: .promise,
+             stage: 3, before: 2, friends: store.found?.names.count ?? 0) {
             if let found = store.found {
                 HStack(spacing: -8) {
                     ForEach(Array(found.names.enumerated()), id: \.offset) { i, name in
@@ -412,7 +451,7 @@ private struct RemindPage: View {
 
     var body: some View {
         Page(title: "When should we remind you?", text: "A nudge each Sunday to post your week, and one on Monday if you haven’t.",
-             at: store.canInvite ? 5 : 4, back: store.canInvite ? .share : nil) {
+             at: store.canInvite ? 5 : 4, back: store.canInvite ? .share : nil, stage: 4, before: 3, sun: GrowScene.sun(at: time), share: 0.38) {
             DatePicker("Sunday reminder time", selection: $time, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
         } buttons: {

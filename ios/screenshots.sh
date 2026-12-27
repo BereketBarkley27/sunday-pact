@@ -44,6 +44,7 @@ shoot 16-settings bloom you -open settings
 shoot 17-group bloom tree -open group
 shoot 18-tree bloom tree -open tree
 shoot 19-checkin sunday today -open checkin
+for part in 0 1 2 3; do shoot "19-practice-$part" none today -practiced NO -onboardingStep practice -practicePart $part; done
 shoot 20-resolution none today -onboardingStep resolution
 shoot 21-promise none today -onboardingStep promise
 shoot 22-start none today -onboardingStep group
@@ -54,4 +55,5 @@ shoot 26-dark-today midweek today -look dark
 shoot 27-dark-tree bloom tree -look dark
 shoot 28-dark-friends midweek friends -look dark
 shoot 29-dark-you april you -look dark
+shoot 35-how-it-works bloom you -open practice
 rm shots/0-warmup.png

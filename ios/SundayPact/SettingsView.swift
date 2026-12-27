@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var midweek = Reminder.midweek
     @State private var denied = false
     @State private var leaving = false
+    @State private var practicing = Launch.opens("practice")
 
     var body: some View {
         ScrollView {
@@ -42,6 +43,14 @@ struct SettingsView: View {
                     }
                 }
                 section("About") {
+                    Button { practicing = true } label: {
+                        HStack {
+                            Text("How it works")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted).accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Color.ink).frame(minHeight: 32).contentShape(.rect)
+                    }
                     link("Group rules", "rules.html")
                     link("Privacy", "privacy.html")
                     link("Contact", "rules.html#contact")
@@ -53,6 +62,7 @@ struct SettingsView: View {
         .background(Color.page)
         .navigationBarTitleDisplayMode(.inline)
         .task { reminding = await Reminder.isOn() }
+        .fullScreenCover(isPresented: $practicing) { PracticeWeek(again: true) { practicing = false } }
         .alert("Notifications are off", isPresented: $denied) {
             Button("Open Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
             Button("Not now", role: .cancel) {}

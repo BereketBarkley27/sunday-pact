@@ -84,7 +84,7 @@ struct ProgressLine: View {
 }
 
 /// A day to tap. Days still to come can't be marked.
-private struct DayLeaf: View {
+struct DayLeaf: View {
     let day, label: String
     let on: Bool
     let today: String
