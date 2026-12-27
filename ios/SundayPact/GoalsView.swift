@@ -2,6 +2,7 @@ import SwiftUI
 
 /// One resolution at a glance: the promise, and the last few Sundays.
 struct GoalCard: View {
+    @AppStorage(GoalPlans.place) private var stored = Data()
     let goal: Goal
     let year: Int
     let today: String
@@ -17,6 +18,11 @@ struct GoalCard: View {
                 Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 5)
             }
             .multilineTextAlignment(.leading)
+            if why.isEmpty {
+                Text("Fill in your goal card").font(.body(13)).foregroundStyle(Color.leaf)
+            } else {
+                Text("Why: \(why)").font(.body(13)).multilineTextAlignment(.leading)
+            }
             HStack(spacing: 5) {
                 ForEach(goal.year.suffix(8), id: \.sunday) { WeekLeaf(week: $0, size: 14) }
                 Text(goal.summary).font(.body(13)).foregroundStyle(goal.kept > 0 ? Color.leaf : .muted).padding(.leading, goal.year.isEmpty ? 0 : 5)
@@ -25,36 +31,31 @@ struct GoalCard: View {
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(goal.text). \(goal.paused ? "Paused" : goal.weekly). \(goal.summary)")
+        .accessibilityLabel("\(goal.text). \(goal.paused ? "Paused" : goal.weekly). \(why.isEmpty ? "Your goal card is empty" : "Why: \(why)"). \(goal.summary)")
     }
+
+    private var why: String { GoalPlans(stored)[goal.id].why }
 }
 
-/// Everything about one resolution: its year, its promise, and what to do with it.
+/// Everything about one resolution: its card, the steps from the year to today, how it has gone, and what to do with it.
 struct GoalPage: View {
     let id: String
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var weekly = ""
     @State private var confirming = false
-    @Environment(\.accessibilityReduceMotion) private var calm
+    @AppStorage(GoalPlans.place) private var stored = Data()
 
     private var goal: Goal? { store.state?.goals.first { $0.id == id } }
 
     var body: some View {
         ScrollView {
             if let goal, let state = store.state {
-                VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(goal.text).font(.title(24)).accessibilityAddTraits(.isHeader)
-                        Text(advice(goal)).foregroundStyle(Color.muted)
-                    }
-                    YearCard(goal: goal, year: state.year)
-                    MonthCard(goal: goal, today: state.today)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Field(label: "Each week I promise", text: $weekly)
-                        if changed(goal) {
-                            Button("Save promise") { edit(.editGoal(id, weekly: weekly.trimmed)) }.buttonStyle(ChoiceButton(picked: true)).disabled(store.busy).transition(.opacity)
-                        }
+                VStack(alignment: .leading, spacing: 28) {
+                    PlanStem(goal: goal, year: state.year, today: state.today)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("How it’s going").font(.title(18)).accessibilityAddTraits(.isHeader)
+                        YearCard(goal: goal, year: state.year)
+                        MonthCard(goal: goal, today: state.today)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Toggle("Keep the words private", isOn: Binding(get: { goal.hidden }, set: { edit(.editGoal(id, hidden: $0)) })).tint(.leaf)
@@ -66,27 +67,15 @@ struct GoalPage: View {
                     }
                 }
                 .padding(20)
-                .animation(calm ? nil : .snappy, value: changed(goal))
-                .onChange(of: goal.weekly, initial: true) { _, new in weekly = new }
             }
         }
-        .scrollDismissesKeyboard(.interactively)
         .background(Color.page)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: goal == nil) { _, gone in if gone { dismiss() } }
         .confirmationDialog("Remove “\(goal?.text ?? "")”?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) { edit(.editGoal(id, status: "dropped")) }
-        }
-    }
-
-    private func changed(_ goal: Goal) -> Bool { weekly.trimmed != goal.weekly && !weekly.trimmed.isEmpty }
-
-    private func advice(_ goal: Goal) -> String {
-        switch goal.shape {
-        case "stop": "Notice what sets it off."
-        case "number": "Keep an eye on your pace."
-        case "project": "Focus on the next step."
-        default: "Small and steady wins."
+            Button("Remove", role: .destructive) {
+                Task { if await store.change(.editGoal(id, status: "dropped")) { stored = GoalPlans(stored).without(id) } }  // the reasons go with it
+            }
         }
     }
 

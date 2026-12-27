@@ -52,23 +52,26 @@ struct FirstSteps: View {
     let addGoal: () -> Void
     @Environment(Store.self) private var store
     @AppStorage(DayMarks.place) private var saved = Data()
+    @AppStorage(GoalPlans.place) private var stored = Data()
     @State private var reminding = false
     @State private var denied = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let marked = DayMarks(saved).any(state.goals.map(\.id)), friends = state.members.count > 1
-        let done = [!state.goals.isEmpty, friends, marked, reminding].filter { $0 }.count
+        let marked = DayMarks(saved).any(state.goals.map(\.id)), plans = GoalPlans(stored), why = state.goals.contains { !plans[$0.id].why.isEmpty }, friends = state.members.count > 1
+        let done = [!state.goals.isEmpty, why, friends, marked, reminding].filter { $0 }.count
         Group {
-            if done < 4 {
+            if done < 5 {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Before your first Sunday").font(.title(18)).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        Text("\(done) of 4").font(.body(13)).foregroundStyle(Color.muted)
+                        Text("\(done) of 5").font(.body(13)).foregroundStyle(Color.muted)
                     }
                     VStack(spacing: 0) {
                         Button(action: addGoal) { line("Make a promise", "One small thing, every week", !state.goals.isEmpty) }.allowsHitTesting(state.goals.isEmpty)
+                        Divider().overlay(Color.line)
+                        Button(action: addGoal) { line("Write down your why", "It helps on the hard days", why) }.allowsHitTesting(!why)
                         Divider().overlay(Color.line)
                         if let url = store.inviteURL, !friends {
                             ShareLink(item: url, message: InviteButton.message(state.group.name)) { line("Invite a friend", "Your tree has room for nine more", false) }

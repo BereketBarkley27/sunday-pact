@@ -1,0 +1,85 @@
+import Foundation
+
+/// What stands behind one resolution: the reason, what could get in the way, one habit for the month, and a tiny version for rough days.
+struct GoalPlan: Codable, Equatable {
+    enum Reach: String, Codable, CaseIterable { case easy, stretch, big }
+
+    /// Something that could stop me, and what I'll do when it happens.
+    struct Snag: Codable, Equatable, Identifiable {
+        var id = UUID().uuidString
+        var when, then: String
+    }
+
+    struct Habit: Codable, Equatable { var text, month: String }  // the month it is for, "2027-01"
+
+    static let mostSnags = 5
+    var reach: Reach?
+    var why = ""
+    var feeling = ""
+    var small = ""
+    var snags: [Snag] = []
+    var season = ""  // the three months the snags were last looked at for, "2027-01"
+    var habit: Habit?
+
+    /// The tiny version as the end of a sentence: "10 minutes" in "10 minutes still counts".
+    var smallCounts: String { small.isEmpty ? "" : "\(small.prefix(1).uppercased())\(small.dropFirst()) still counts" }
+
+    mutating func keep(_ snag: Snag) {
+        if let i = snags.firstIndex(where: { $0.id == snag.id }) { snags[i] = snag } else if snags.count < Self.mostSnags { snags.append(snag) }
+    }
+
+    /// A new three months has come since the snags were last looked at.
+    func isStale(_ season: Season) -> Bool { !snags.isEmpty && self.season < season.start }
+
+    enum HabitTime { case none, later, now, over }
+    func habitTime(_ today: String) -> HabitTime {
+        guard let habit else { return .none }
+        let month = String(today.prefix(7))
+        return habit.month == month ? .now : habit.month > month ? .later : .over
+    }
+}
+
+/// Every resolution's plan. Private, so they never leave the phone.
+struct GoalPlans {
+    static let place = "goalPlans"
+    private var plans: [String: GoalPlan]
+
+    init(_ saved: Data) { plans = (try? JSONDecoder().decode([String: GoalPlan].self, from: saved)) ?? [:] }
+
+    var data: Data { (try? JSONEncoder().encode(plans)) ?? Data() }
+
+    subscript(goal: String) -> GoalPlan { plans[goal] ?? GoalPlan() }
+
+    func changed(_ goal: String, _ change: (inout GoalPlan) -> Void) -> Data {
+        var copy = self, plan = self[goal]
+        change(&plan)
+        copy.plans[goal] = plan
+        return copy.data
+    }
+
+    func without(_ goal: String) -> Data {
+        var copy = self
+        copy.plans[goal] = nil
+        return copy.data
+    }
+
+    /// Where a goal's monthly habit keeps its days, next to the days of the goal itself.
+    static func habitKey(_ goal: String) -> String { "habit:\(goal)" }
+}
+
+/// Three months of the year. In the last week of one, planning is already about the next.
+struct Season: Equatable {
+    let start, end: String  // months, "2027-01" and "2027-03"
+
+    init(_ today: String) {
+        let day = Pact.shift(today, by: 7), first = ((Int(day.dropFirst(5).prefix(2)) ?? 1) - 1) / 3 * 3 + 1
+        start = String(format: "%@-%02d", String(day.prefix(4)), first)
+        end = String(format: "%@-%02d", String(day.prefix(4)), first + 2)
+    }
+
+    var name: String { "\(Day.month(start)) to \(Day.month(end))" }
+    var lastDay: String { Day.month(days: end).days.last ?? "\(end)-28" }
+
+    /// The month a new habit is for.
+    static func habitMonth(_ today: String) -> String { String(Pact.shift(today, by: 7).prefix(7)) }
+}

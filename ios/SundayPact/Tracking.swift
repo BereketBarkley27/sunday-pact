@@ -7,6 +7,7 @@ struct PromiseDays: View {
     let today: String
     @AppStorage(DayMarks.place) private var saved = Data()
     @State private var looking = false
+    @State private var planning: PlanPart?
     @Environment(\.accessibilityReduceMotion) private var calm
     private static let bounce: AnyTransition = .scale(scale: 0.4).combined(with: .opacity).animation(.spring(duration: 0.45, bounce: 0.5))
 
@@ -46,10 +47,12 @@ struct PromiseDays: View {
                 }
                 .sensoryFeedback(.selection, trigger: done)
                 .sensoryFeedback(.success, trigger: reached) { _, now in now }
+                if days.contains(today) { RoughDay(goal: goal, today: today, reached: reached, open: $planning) }
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
         .animation(calm ? nil : .snappy, value: done)
+        .planPopup($planning, goal: goal, today: today)
         .sheet(isPresented: $looking) {
             Popup {
                 VStack(alignment: .leading, spacing: 2) {

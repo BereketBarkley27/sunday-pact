@@ -1,5 +1,5 @@
 // Checks the group's rules without a phone:
-// swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+// swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks,GoalPlan}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
 import Foundation
 
 var failures = 0
@@ -155,6 +155,17 @@ check("a promise says how many days it needs", [("Do it 3 times", 3), ("Swap it 
 check("other numbers are not days", ["Run 3 miles", "Read 20 pages", "15 minutes on the next step", "One hour on the next step", "Just log where I am", "Do it 0 times"].allSatisfy { DayMarks.target(of: $0) == nil })
 check("months line up under Monday to Sunday", { let j = Day.month(days: "2027-01"), f = Day.month(days: "2027-02"), a = Day.month(days: "2027-08"); return j.blanks == 4 && j.days.count == 31 && f.blanks == 0 && f.days.count == 28 && a.blanks == 6 }())
 check("Sundays are found", Day.isSunday("2027-01-03") && !Day.isSunday("2027-01-04"))
+
+// The plan behind a resolution
+var plans = GoalPlans(GoalPlans(Data()).changed("a") { $0.why = "Energy"; $0.small = "10 minutes"; $0.reach = .stretch; $0.keep(.init(when: "Tired", then: "Walk")); $0.season = "2027-01"; $0.habit = .init(text: "Shoes out", month: "2027-01") })
+check("a plan survives being saved, and others stay empty", plans["a"].why == "Energy" && plans["a"].reach == .stretch && plans["a"].snags.map(\.then) == ["Walk"] && plans["b"] == GoalPlan())
+check("a removed resolution takes its plan with it", GoalPlans(plans.without("a"))["a"] == GoalPlan())
+check("a snag is changed in place, and five is the most", { var p = plans["a"]; p.snags[0].then = "Rest"; p.keep(p.snags[0]); let one = p.snags.count; for i in 0..<9 { p.keep(.init(when: "\(i)", then: "")) }; return one == 1 && p.snags.count == 5 }())
+check("a tiny version reads as a sentence", plans["a"].smallCounts == "10 minutes still counts" && { var p = GoalPlan(); p.small = "one page"; return p.smallCounts == "One page still counts" && GoalPlan().smallCounts.isEmpty }())
+check("the year has four seasons, and the last week looks ahead", [("2027-01-05", "2027-01", "2027-03-31"), ("2027-03-24", "2027-01", "2027-03-31"), ("2027-03-25", "2027-04", "2027-06-30"), ("2026-12-27", "2027-01", "2027-03-31"), ("2027-11-02", "2027-10", "2027-12-31")].allSatisfy { Season($0).start == $1 && Season($0).lastDay == $2 })
+check("old snags ask for another look, new ones don't", !plans["a"].isStale(Season("2027-02-10")) && plans["a"].isStale(Season("2027-04-04")) && !GoalPlan().isStale(Season("2027-04-04")))
+check("a habit is for one month", plans["a"].habitTime("2026-12-30") == .later && plans["a"].habitTime("2027-01-31") == .now && plans["a"].habitTime("2027-02-01") == .over && GoalPlan().habitTime("2027-01-01") == .none && Season.habitMonth("2026-12-27") == "2027-01")
+check("a habit's days stay apart from the promise's", { var d = DayMarks(Data()); d.toggle(GoalPlans.habitKey("a"), "2027-01-05"); return !d.has("a", "2027-01-05") && d.active(["a"], year: 2027) == 0 && d.count(GoalPlans.habitKey("a"), month: "2027-01") == 1 }())
 
 // Keys and invite links
 let secret = GroupKey("mZ0Wq3n8R5tYb1uKc7dLfE2xPzJvHsAiG4oNQ6rTUeM")!, other = GroupKey(String(repeating: "A", count: 43))!

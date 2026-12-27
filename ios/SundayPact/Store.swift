@@ -239,6 +239,7 @@ final class Store {
         if keeps {
             Kept.pact = nil
             UserDefaults.standard.removeObject(forKey: DayMarks.place)
+            UserDefaults.standard.removeObject(forKey: GoalPlans.place)
         }
         finishedSetup = false
         deliveryError = nil

@@ -71,7 +71,7 @@ struct YouView: View {
         .sheet(isPresented: $adding) { NewGoalPopup() }
         .sheet(item: $badge) { BadgePopup(badge: $0) }
         .onAppear {
-            if Launch.opens("goal"), path.isEmpty, let first = state.goals.first { path = [.goal(first.id)] }
+            if ["goal", "card", "season", "habit", "promise", "small"].contains(where: Launch.opens), path.isEmpty, let first = state.goals.dropFirst(UserDefaults.standard.integer(forKey: "goalAt")).first { path = [.goal(first.id)] }
             if Launch.opens("badge"), badge == nil { badge = badges.first }
         }
     }

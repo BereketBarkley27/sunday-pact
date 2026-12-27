@@ -33,6 +33,11 @@ shoot 10-buddy bloom friends -open buddy
 shoot 11-friend bloom friends -open friend
 shoot 12-you april you
 shoot 13-goal april you -open goal
+shoot 30-card april you -open card
+shoot 31-season april you -open season
+shoot 32-habit april you -open habit
+shoot 33-small april you -open small
+shoot 34-dark-goal april you -open goal -look dark
 shoot 14-review review today -reviewed none
 shoot 15-away away today
 shoot 16-settings bloom you -open settings

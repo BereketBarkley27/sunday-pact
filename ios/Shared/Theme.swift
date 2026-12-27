@@ -15,6 +15,8 @@ extension Color {
     static let well = Color(0xD6E3DB, 0x2E3C34)  // fields and quiet buttons, on a page or a card
     static let leaf = Color(0x27704D, 0x82C6A1)
     static let onLeaf = Color(0xF8FAF8, 0x14251C)
+    static let band = Color(0x27704D, 0x345042)  // the top of a goal card, softer in the dark
+    static let onBand = Color(0xF8FAF8, 0xE3ECE6)
     static let pale = Color(0xBCD4C6, 0x3A5044)
     static let wood = Color(0x97BCA7, 0x4D6F5C)
     static let petal = Color(0x9AD6B5, 0xD5EBDD)

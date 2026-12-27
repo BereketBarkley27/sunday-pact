@@ -26,7 +26,16 @@ import Foundation
         for (i, goal) in (pact.member("Sam")?.goals ?? []).enumerated() {
             for back in 0..<40 where (back + i) % (i == 0 ? 3 : 5) == 1 || UserDefaults.standard.bool(forKey: "everyDay") { marks.toggle(goal.id, Pact.shift(today, by: -back)) }
         }
-        UserDefaults.standard.register(defaults: [DayMarks.place: marks.data])
+        var plans = GoalPlans(Data()).data
+        if stage != "before", let goal = pact.member("Sam")?.goals.first {  // the second one stays empty, as a new one is
+            plans = GoalPlans(plans).changed(goal.id) {
+                ($0.reach, $0.why, $0.feeling, $0.small) = (.stretch, "Energy for my kids", "Strong, and proud I stuck with it", "10 minutes")
+                $0.snags = [.init(id: "1", when: "I’m too tired after work", then: "Walk for 10 minutes"), .init(id: "2", when: "It’s cold and dark", then: "Follow a video at home")]
+                ($0.season, $0.habit) = ("2027-01", .init(text: "Put my shoes by the door", month: String(today.prefix(7))))
+            }
+            for back in 1..<4 { marks.toggle(GoalPlans.habitKey(goal.id), Pact.shift(today, by: -back)) }
+        }
+        UserDefaults.standard.register(defaults: [DayMarks.place: marks.data, GoalPlans.place: plans])
     }
 
     private static func date(_ day: String, _ hour: Double) -> Date {
