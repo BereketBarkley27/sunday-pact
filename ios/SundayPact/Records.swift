@@ -128,7 +128,7 @@ enum PactChange {
         var plan: String?  // shrink, same, pause, drop
         var weekly: String?
     }
-    case addGoal(text: String, weekly: String?)
+    case addGoal(text: String, weekly: String?, hidden: Bool = false)
     case editGoal(String, weekly: String? = nil, hidden: Bool? = nil, status: String? = nil)
     case rest(Bool)
     case checkIn([Answer], note: String)

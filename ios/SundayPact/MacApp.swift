@@ -234,7 +234,10 @@ struct MenuCard: View {
                     Text(week.owes ? "Your group is waiting to hear." : week.goals.isEmpty ? week.cheer.text : "\(week.toSunday). Click a day to mark it.").font(.body(13)).foregroundStyle(Color.muted)
                 }
                 if let sunday = week.marking {
-                    ForEach(week.goals) { goal in promise(goal, Day.week(ending: sunday), marks, state.today) }
+                    let list = VStack(alignment: .leading, spacing: 14) {
+                        ForEach(week.goals) { goal in promise(goal, named: week.goals.count > 1 && !goal.hidden, Day.week(ending: sunday), marks, state.today) }
+                    }
+                    if week.goals.count > 5 { ScrollView { list }.frame(height: 335) } else { list }  // so the card stays on the screen
                 }
                 if !state.boosts.from.isEmpty {
                     HStack(spacing: 10) {
@@ -249,15 +252,15 @@ struct MenuCard: View {
         .animation(calm ? nil : .snappy, value: saved)
     }
 
-    private func promise(_ goal: Goal, _ days: [String], _ marks: DayMarks, _ today: String) -> some View {
-        let small = GoalPlans(plans)[goal.id].smallCounts
+    private func promise(_ goal: Goal, named: Bool, _ days: [String], _ marks: DayMarks, _ today: String) -> some View {
+        let asks = Asks(goal), small = asks.small(GoalPlans(plans)[goal.id])
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
-                Text(goal.weekly).lineLimit(1)
+                Text(named ? goal.text : goal.weekly).lineLimit(1).help(goal.weekly)  // several promises can say the same
                 Spacer(minLength: 8)
                 if !small.isEmpty, days.contains(today), !marks.has(goal.id, today) {
                     Button(small) { mark(goal.id, today, marks) }.font(.body(13)).foregroundStyle(Color.leaf).lineLimit(1)
-                        .help("On a rough day, your tiny version counts too").accessibilityHint("Marks today")
+                        .help(asks.stopping ? "Did this when the urge hit? Mark today." : "On a rough day, your tiny version counts too").accessibilityHint("Marks today")
                 }
             }
             HStack(spacing: 0) {

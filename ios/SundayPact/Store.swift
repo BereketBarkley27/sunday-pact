@@ -161,10 +161,10 @@ final class Store {
             var room = Draft.most - (state?.goals.count ?? 0)
             for (i, goal) in draft.goals.enumerated() where room > 0 && state?.goals.contains(where: { $0.text == goal.text }) != true {
                 do {
-                    try await make(.addGoal(text: goal.text, weekly: goal.weekly))
+                    try await make(.addGoal(text: goal.text, weekly: goal.weekly, hidden: goal.hidden == true))
                 } catch let error as PactError where error.kind == .badWords && i < draft.others.count {
-                    draft.others[i] = Draft.Goal(text: draft.resolution.trimmed, weekly: draft.weekly.trimmed)
-                    (draft.resolution, draft.weekly) = (goal.text, goal.weekly)  // the one to change comes up first
+                    draft.others[i] = Draft.Goal(text: draft.resolution.trimmed, weekly: draft.weekly.trimmed, hidden: draft.hidden)
+                    (draft.resolution, draft.weekly, draft.hidden) = (goal.text, goal.weekly, goal.hidden)  // the one to change comes up first
                     throw error
                 }
                 room -= 1

@@ -5,13 +5,14 @@ import Security
 struct Draft: Codable, Equatable {
     enum Step: String, Codable { case welcome, link, resolution, promise, group, join, sending, share, remind }
 
-    struct Goal: Codable, Equatable { var text, weekly: String }
+    struct Goal: Codable, Equatable { var text, weekly: String; var hidden: Bool? }
 
     static let most = Pact.mostGoals
     var step = Step.welcome
     var others: [Goal] = []  // finished ones; `resolution` and `weekly` are the one being written
     var resolution = ""
     var weekly = ""
+    var hidden: Bool?  // nil in drafts from before it could be chosen here
     var suggested = ""  // the last promise we suggested, so we only replace our own words
     var name = ""
     var group = ""
@@ -22,19 +23,19 @@ struct Draft: Codable, Equatable {
 
     var written: Bool { !resolution.trimmed.isEmpty && !weekly.trimmed.isEmpty }
 
-    var goals: [Goal] { others + [Goal(text: resolution.trimmed, weekly: weekly.trimmed)] }
+    var goals: [Goal] { others + [Goal(text: resolution.trimmed, weekly: weekly.trimmed, hidden: hidden)] }
     var repeats: Bool { others.contains { $0.text.lowercased() == resolution.trimmed.lowercased() } }
 
     /// Puts the current resolution with the finished ones and starts a new one.
     mutating func addAnother() {
         others = goals
-        (resolution, weekly, suggested, step) = ("", "", "", .resolution)
+        (resolution, weekly, hidden, suggested, step) = ("", "", nil, "", .resolution)
     }
 
     /// Goes back to the last finished one, without the one being written.
     mutating func skipThis() {
         guard let last = others.popLast() else { return }
-        (resolution, weekly, suggested, step) = (last.text, last.weekly, "", .promise)
+        (resolution, weekly, hidden, suggested, step) = (last.text, last.weekly, last.hidden, "", .promise)
     }
 
     mutating func suggest() {
@@ -44,7 +45,7 @@ struct Draft: Codable, Equatable {
     }
 
     static func suggestion(for text: String) -> String {
-        Pact.shapes[Pact.shape(of: text)]?.week ?? ""
+        Asks(text, shape: Pact.shape(of: text)).week
     }
 
     private static func newKey() -> String {

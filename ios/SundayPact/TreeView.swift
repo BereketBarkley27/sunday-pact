@@ -99,7 +99,7 @@ struct TreeView: View {
     private func leafFace(_ leaf: Leaf, full: Bool) -> some View {
         ZStack {
             LeafShape().fill(full ? Color.leaf : .pale)
-            Text(leaf.letter).font(.custom("Figtree-Regular", fixedSize: size > 30 ? 12 : size > 25 ? 11 : 10)).foregroundStyle(full ? Color.onLeaf : .muted)
+            Text(leaf.letter).font(.custom("Figtree-Regular", fixedSize: size > 30 ? 12 : size > 25 ? 11 : size > 20 ? 10 : size > 15 ? 8 : 6)).foregroundStyle(full ? Color.onLeaf : .muted)
         }
     }
 

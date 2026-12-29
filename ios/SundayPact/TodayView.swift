@@ -84,7 +84,7 @@ struct TodayView: View {
         if soFar.goals.isEmpty {
             if state.goals.isEmpty && state.round != nil {
                 section("Your promises") {
-                    row(icon: "plus", title: "Add your first resolution", text: "Up to three, each with one small promise a week") { open(.you) }
+                    row(icon: "plus", title: "Add your first resolution", text: "Each one gets a small promise a week") { open(.you) }
                 }
                 .arrive(3)
             }

@@ -21,13 +21,15 @@ encr encvfg zbyrfg cnrqb crqb crqbcuvyr cnrqbcuvyr xlf anmv puvyqcbea
         }))
     }
 
-    static func objectionable(_ text: String) -> Bool {
+    private static let habits = Set(["cbea", "cbeab"].map(rot13))  // fine to name in a promise to stop
+
+    static func objectionable(_ text: String, quitting: Bool = false) -> Bool {
         let plain = String(String.UnicodeScalarView(text.lowercased().decomposedStringWithCompatibilityMapping.unicodeScalars
             .filter { $0.properties.canonicalCombiningClass == .notReordered }))
         for version in [plain, String(plain.map { swaps[$0] ?? $0 })] {
             let tokens = letters(joinSpaced(version.replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "’", with: "")))
             for token in tokens {
-                for t in [token, squeeze(token, to: 1), squeeze(token, to: 2)] where known(t) { return true }  // stretched letters
+                for t in [token, squeeze(token, to: 1), squeeze(token, to: 2)] where known(t) && !(quitting && habits.contains(t)) { return true }  // stretched letters
             }
             let joined = " \(tokens.joined(separator: " ")) "
             if phrases.contains(where: { joined.contains(" \($0) ") }) { return true }

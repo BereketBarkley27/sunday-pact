@@ -20,7 +20,7 @@ struct TreeLayout {
         }
     }
 
-    var leafSize: CGFloat { count <= 12 ? 32 : count <= 20 ? 27 : 23 }
+    var leafSize: CGFloat { count <= 12 ? 32 : count <= 20 ? 27 : count <= 30 ? 23 : count <= 50 ? 18 : 13 }
 
     static let ground = Path { p in p.move(to: CGPoint(x: 105, y: 223)); p.addLine(to: CGPoint(x: 205, y: 223)) }
     static let trunk = Path { p in p.move(to: CGPoint(x: 155, y: 222)); p.addLine(to: CGPoint(x: 155, y: 40)) }

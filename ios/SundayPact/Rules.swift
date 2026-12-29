@@ -2,7 +2,7 @@ import Foundation
 
 /// The group as this phone knows it, and the rules everyone's phone follows.
 struct Pact {
-    static let mostMembers = 10, mostGoals = 3, targetShare = 0.6
+    static let mostMembers = 10, mostGoals = 10, targetShare = 0.6
 
     var group: GroupRecord
     var members: [MemberRecord]
@@ -18,7 +18,7 @@ struct Pact {
 
     static func shape(of text: String) -> String {
         func has(_ pattern: String) -> Bool { text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
-        if has(#"\b(stop|quit|less|no more|cut|avoid)\b"#) { return "stop" }
+        if has(#"\b(stop|quit|less|no more|cut|avoid|give up|reduce|limit)\b"#) { return "stop" }
         if has(#"\b(every|daily|week|weekly|times|each|more)\b"#) { return "habit" }
         if has(#"\d|\bsave\b"#) { return "number" }
         if has(#"\b(finish|launch|build|write|make|learn|start|create)\b"#) { return "project" }
@@ -315,10 +315,10 @@ struct Pact {
         members.append(MemberRecord(id: id, name: name, joined: now))
     }
 
-    static func kind(_ text: String, _ most: Int, least: Int = 1) throws -> String {
+    static func kind(_ text: String, _ most: Int, least: Int = 1, quitting: Bool = false) throws -> String {
         let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(most))
         guard text.count >= least else { throw PactError("Please write something first.") }
-        guard !Words.objectionable(text) else { throw PactError("Some of those words aren’t okay here. Please rewrite it.", .badWords) }
+        guard !Words.objectionable(text, quitting: quitting) else { throw PactError("Some of those words aren’t okay here. Please rewrite it.", .badWords) }
         return text
     }
 
@@ -337,6 +337,9 @@ struct Pact {
                   slot == nil || slot?.post != nil, !apart(from: me).contains(theirs.id) else { throw PactError("That update isn’t available.") }
             return theirs.id
         }
+        /// Whoever is giving something up can say what it is.
+        func quits(_ id: String) -> Bool { mine.goals.contains { $0.id == id && $0.shape == "stop" } }
+
         func edit(_ id: String, _ update: (inout MemberRecord.Goal.Version) -> Void) -> Bool {
             guard let i = mine.goals.firstIndex(where: { $0.id == id && $0.now.status != "dropped" }) else { return false }
             var next = mine.goals[i].now
@@ -347,12 +350,13 @@ struct Pact {
         }
 
         switch change {
-        case .addGoal(let text, let weekly):
-            let text = try Pact.kind(text, 80), weekly = try weekly.map { try Pact.kind($0, 80) }, shape = Pact.shape(of: text)
-            guard mine.goals.filter({ $0.now.status != "dropped" }).count < Pact.mostGoals else { throw PactError("Three resolutions is the limit. Remove one first.") }
-            mine.goals.append(.init(id: UUID().uuidString, text: text, shape: shape, versions: [.init(at: now, weekly: weekly ?? Pact.shapes[shape]!.week)]))
+        case .addGoal(let text, let weekly, let hidden):
+            let shape = Pact.shape(of: text), quitting = shape == "stop"
+            let text = try Pact.kind(text, 80, quitting: quitting), weekly = try weekly.map { try Pact.kind($0, 80, quitting: quitting) }
+            guard mine.goals.filter({ $0.now.status != "dropped" }).count < Pact.mostGoals else { throw PactError("Ten resolutions is the limit. Remove one first.") }
+            mine.goals.append(.init(id: UUID().uuidString, text: text, shape: shape, versions: [.init(at: now, weekly: weekly ?? Pact.shapes[shape]!.week, hidden: hidden)]))
         case .editGoal(let id, let weekly, let hidden, let status):
-            let weekly = try weekly.map { try Pact.kind($0, 80) }
+            let weekly = try weekly.map { try Pact.kind($0, 80, quitting: quits(id)) }
             guard edit(id, { v in
                 v.weekly = weekly ?? v.weekly
                 v.hidden = hidden ?? v.hidden
@@ -361,7 +365,7 @@ struct Pact {
         case .rest(let on):
             for g in mine.goals where g.now.status == (on ? "active" : "paused") { _ = edit(g.id) { $0.status = on ? "paused" : "active" } }
         case .checkIn(let answers, let note):
-            let note = try Pact.kind(note, 280, least: 0)
+            let note = try Pact.kind(note, 280, least: 0, quitting: mine.goals.contains { $0.now.status == "active" && quits($0.id) })
             guard let r, let slot else { throw PactError("You have nothing to report this week.") }
             guard slot.post == nil else { throw PactError("You already posted this week.") }
             guard answers.map(\.goal).sorted() == slot.entries.map(\.goal).sorted() else { throw PactError("Answer every promise first.") }
@@ -370,7 +374,7 @@ struct Pact {
                 case "same": break
                 case "shrink":
                     guard let words = a.weekly else { throw PactError("Write the smaller promise.") }
-                    let weekly = try Pact.kind(words, 80)
+                    let weekly = try Pact.kind(words, 80, quitting: quits(a.goal))
                     _ = edit(a.goal) { $0.weekly = weekly }
                 case "pause": _ = edit(a.goal) { $0.status = "paused" }
                 case "drop": _ = edit(a.goal) { $0.status = "dropped" }

@@ -67,12 +67,12 @@ struct YouView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Resolutions").font(.title(18)).accessibilityAddTraits(.isHeader)
             if state.goals.isEmpty {
-                Text("Bring up to three things you want this year. Each one gets a small promise you can keep even in a busy week.").font(.body(14)).foregroundStyle(Color.muted)
+                Text("Bring everything you want this year, big or small. Each one gets a small promise you can keep even in a busy week.").font(.body(14)).foregroundStyle(Color.muted)
             }
             ForEach(Array(state.goals.enumerated()), id: \.element.id) { i, goal in
                 Button { path = [.goal(goal.id)] } label: { GoalCard(goal: goal, year: state.year, today: state.today) }.buttonStyle(PressStyle()).arrive(i + 2)
             }
-            if state.goals.count < 3 {
+            if state.goals.count < Pact.mostGoals {
                 Button { adding = true } label: {
                     Label(state.goals.isEmpty ? "Add your first resolution" : "Add another", systemImage: "plus")
                 }

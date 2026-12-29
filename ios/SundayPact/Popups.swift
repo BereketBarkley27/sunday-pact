@@ -230,16 +230,22 @@ struct NewGoalPopup: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var weekly = ""
+    @State private var hidden = false
 
     var body: some View {
+        let idea = Draft.suggestion(for: text)
         Popup {
             Text("New resolution").font(.title(21)).accessibilityAddTraits(.isHeader).arrive()
             Field(label: "This year I want to", prompt: "Stop scrolling in bed", text: $text).arrive(1)
-            Field(label: "Each week I promise", prompt: "Leave my phone in the kitchen", text: $weekly).arrive(2)
-            Button("Add it") {
-                Task { if await store.change(.addGoal(text: text.trimmed, weekly: weekly.trimmed.isEmpty ? nil : weekly.trimmed)) { dismiss() } }
+            Field(label: "Each week I promise", prompt: text.trimmed.isEmpty ? "Leave my phone in the kitchen" : idea, text: $weekly).arrive(2)
+            if !text.trimmed.isEmpty, weekly.trimmed.isEmpty {
+                Text("Leave it empty to start with this. You can change it any time.").font(.body(13)).foregroundStyle(Color.muted)
             }
-            .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy).arrive(3)
+            PrivateToggle(isOn: $hidden).arrive(3)
+            Button("Add it") {
+                Task { if await store.change(.addGoal(text: text.trimmed, weekly: weekly.trimmed.isEmpty ? idea : weekly.trimmed, hidden: hidden)) { dismiss() } }
+            }
+            .buttonStyle(MainButton()).disabled(text.trimmed.isEmpty || store.busy).arrive(4)
         }
     }
 }

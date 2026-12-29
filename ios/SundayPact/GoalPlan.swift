@@ -76,6 +76,87 @@ struct CardAnswers: Equatable {
     }
 }
 
+/// How the plan talks about a goal. Stopping something needs other questions and ideas than doing something.
+struct Asks {
+    /// Something that could go wrong, with a first idea for what to do.
+    struct Obstacle { let name, when, then: String }
+
+    let stopping: Bool
+    let week: String  // a first promise
+    let ideas: [String]  // for the tiny version
+
+    init(_ goal: Goal) { self.init(goal.text, shape: goal.shape) }
+
+    init(_ text: String, shape: String) {
+        func has(_ words: String) -> Bool { text.range(of: "\\b(\(words))\\b", options: [.regularExpression, .caseInsensitive]) != nil }
+        let topic = shape == "stop" ? nil : Self.topics.first { has($0.words) }
+        stopping = shape == "stop"
+        week = stopping ? "Go 5 days without it" : topic?.week ?? Pact.shapes[shape]?.week ?? "Do it 3 times"
+        ideas = stopping ? ["Wait 10 minutes", "Leave the room", "Text a friend"] : topic?.ideas
+            ?? (shape == "number" ? ["Just log it", "A small amount", "5 minutes"] : shape == "project" ? ["10 minutes", "One small step", "Just open it"] : ["5 minutes", "Half of it", "Just once"])
+    }
+
+    /// What people often bring, so the first ideas fit. The first match counts.
+    private static let topics: [(words: String, week: String, ideas: [String])] = [
+        ("save|saving|money|budget|debt|invest", "Move it forward once and log it", ["Just log it", "A small amount", "5 minutes"]),
+        ("style|outfits?|clothes|clothing|fashion|wardrobe|dress|look (good|better|nice|nicer)", "Put together one new outfit", ["Plan one outfit", "Save one look", "Try one piece"]),
+        ("read|reading|books?", "Read 3 times", ["One page", "5 minutes", "One paragraph"]),
+        ("write|writing|novel|journal|journaling|blog", "Write 3 times", ["One sentence", "5 minutes", "One paragraph"]),
+        ("cook|cooking|eat|eating|healthy|diet|meals?", "Cook at home 3 times", ["One easy meal", "One good snack", "A glass of water"]),
+        ("run|running|walk|walking|gym|work ?out|working out|exercise|lift|lifting|swim|swimming|bike|biking|fit|fitness|muscle|weight", "Get moving 3 times", ["10 minutes", "A short walk", "One set"]),
+        ("sleep|bed|wake", "Get to bed on time 4 nights", ["5 minutes earlier", "Phone away", "Lights out"]),
+        ("clean|cleaning|tidy|organized?|declutter", "Clear one spot 3 times", ["One drawer", "5 minutes", "Make my bed"]),
+        ("friends?|family|mom|dad|social|people|dating", "Reach out to someone twice", ["Send one text", "A quick call", "Say thank you"]),
+        ("pray|prayer|church|bible|meditate|meditation|mindful", "Take time for it 5 days", ["One minute", "3 slow breaths", "One line"]),
+        ("guitar|piano|music|sing|draw|drawing|paint|painting|language|spanish|french|study|studying|code|coding", "Practice 3 times", ["5 minutes", "One small try", "Just open it"]),
+    ]
+
+    // The tiny version, or what to do about an urge
+
+    var smallTitle: String { stopping ? "Your backup plan" : "Your tiny version" }
+    var smallQuestion: String { stopping ? "What will you do when the urge hits?" : "What could you do even on your worst day?" }
+    var smallLabel: String { stopping ? "When the urge hits, I’ll" : "On a rough day, I’ll still do" }
+    var smallNote: String {
+        stopping ? "Urges pass. It’s easier to follow a plan you already made than to think of one in the moment."
+            : "It counts the same as a full day. Showing up is what keeps a habit alive."
+    }
+    var smallMissing: String { stopping ? "Have a backup plan ready" : "Have a tiny version ready" }
+    var smallMissingWhy: String { stopping ? "For the moments when it’s hard to say no" : "For the days when everything goes wrong" }
+    var smallWhy: String { stopping ? "Your plan for when the urge hits" : "On a rough day, that’s enough" }
+    var hardMoment: String { stopping ? "Feeling the urge?" : "Rough day?" }
+    var countIt: String { stopping ? "I did it" : "Count it" }
+    var done: String { stopping ? "You did it today" : "You showed up" }
+
+    /// The tiny version as it reads on Today.
+    func small(_ plan: GoalPlan) -> String { stopping ? plan.small : plan.smallCounts }
+
+    // What could go wrong
+
+    var obstacle: String { stopping ? "What could trip me up" : "What could stop me" }
+    var obstacleQuestion: String { stopping ? "What could trip you up?" : "What could stop you?" }
+    var obstacleIntro: String { stopping ? "Name what could trip you up now, and you’ll know what to do when it comes." : "Name what could stop you now, and you’ll know what to do when it comes." }
+    var wentWrong: String { stopping ? "it didn’t stick" : "it didn’t happen" }
+    var whenPrompt: String { stopping ? "I’m bored and up too late" : "I’m too tired after work" }
+    var thenPrompt: String { stopping ? "Put my phone in another room" : "Do 10 minutes, then stop" }
+    var habitPrompt: String { stopping ? "Charge my phone outside the bedroom" : "Put my shoes by the door" }
+    var obstacles: [Obstacle] { stopping ? Self.pulls : Self.blocks }
+
+    private static let blocks = [
+        Obstacle(name: "Too tired", when: "I’m too tired", then: "Do the tiny version, then stop"),
+        Obstacle(name: "No time", when: "I run out of time", then: "Do 10 minutes before breakfast"),
+        Obstacle(name: "I forget", when: "I forget", then: "Set an alarm for the same time every day"),
+        Obstacle(name: "Not in the mood", when: "I’m not in the mood", then: "Start for two minutes, then decide"),
+        Obstacle(name: "Away from home", when: "I’m away from home", then: "Do the part I can do anywhere"),
+    ]
+    private static let pulls = [
+        Obstacle(name: "Bored", when: "I’m bored", then: "Get up and do something with my hands"),
+        Obstacle(name: "Stressed", when: "I’m stressed", then: "Go for a short walk"),
+        Obstacle(name: "Up too late", when: "I’m still up late", then: "Put my phone in another room and go to bed"),
+        Obstacle(name: "Alone", when: "I’m on my own", then: "Text or call someone"),
+        Obstacle(name: "I slip once", when: "I slip once", then: "Start again right away, not tomorrow"),
+    ]
+}
+
 /// Every resolution's plan. Private: only my own devices share them, see Linked.swift.
 struct GoalPlans {
     static let place = "goalPlans"

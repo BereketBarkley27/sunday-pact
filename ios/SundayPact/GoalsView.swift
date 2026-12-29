@@ -57,14 +57,7 @@ struct GoalPage: View {
                     VStack(alignment: .leading, spacing: 12) {
                         YearCard(goal: goal, year: state.year)
                         MonthCard(goal: goal, today: state.today)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Toggle(isOn: Binding(get: { goal.hidden }, set: { edit(.editGoal(id, hidden: $0)) })) {
-                                Text("Keep the words private").frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .tint(.leaf)
-                            Text("Friends still see whether you kept it.").font(.body(13)).foregroundStyle(Color.muted)
-                        }
-                        .padding(16).background(Color.card, in: .rect(cornerRadius: Corner.block))
+                        PrivateToggle(isOn: Binding(get: { goal.hidden }, set: { edit(.editGoal(id, hidden: $0)) }))
                         HStack(spacing: 12) {
                             Button(goal.paused ? "Start again" : "Pause") { edit(.editGoal(id, status: goal.paused ? "active" : "paused")) }.buttonStyle(ChoiceButton())
                             Button("Remove") { confirming = true }.buttonStyle(ChoiceButton())
@@ -86,5 +79,18 @@ struct GoalPage: View {
 
     private func edit(_ change: PactChange) {
         Task { await store.change(change) }
+    }
+}
+
+/// Keeps what a resolution says from friends. They still see how it goes.
+struct PrivateToggle: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: $isOn) { Text("Keep the words private").frame(maxWidth: .infinity, alignment: .leading) }.tint(.leaf)
+            Text("Friends still see whether you kept it.").font(.body(13)).foregroundStyle(Color.muted)
+        }
+        .padding(16).background(Color.card, in: .rect(cornerRadius: Corner.block))
     }
 }

@@ -71,7 +71,7 @@ check("the next Sunday uses the new promise", w.see("Ben").round?.mine?.promises
 let bad = Words.rot13("snttbg")
 check("the filter knows the difference", ["Save $5,000", "Class at 7, then grape juice", "Read Dickens", "Visit Scunthorpe", "Therapist on Monday", "Kill it at the gym", "Raccoon photos",
     "This week was shit, honestly", "A b c practice"].allSatisfy { !Words.objectionable($0) }
-    && [bad, bad.uppercased() + "s!", bad.replacingOccurrences(of: "a", with: "@"), bad.map(String.init).joined(separator: " "), Words.rot13("xvyy lbhefrys")].allSatisfy(Words.objectionable))
+    && [bad, bad.uppercased() + "s!", bad.replacingOccurrences(of: "a", with: "@"), bad.map(String.init).joined(separator: " "), Words.rot13("xvyy lbhefrys")].allSatisfy { Words.objectionable($0) })
 let refused = [w.go("Ana", .addGoal(text: bad, weekly: nil)), w.go("Ana", .dare(to: "Ben", text: bad)), w.go("Ana", .nudge(bad)), w.post("Ana", true, true, note: bad),
                w.post("Ana", false, true, plan: "shrink", weekly: bad)]
 check("every place people type is filtered, and nothing is half saved", refused.allSatisfy { $0?.contains("rewrite") == true } && w.see("Ana").round?.posted == false)
@@ -121,7 +121,7 @@ check("someone who left on their own can come back", (try? l.pact.join(id: "Ana.
 
 // Limits, and names
 var n = World("Ana")
-check("three resolutions at most", n.go("Ana", .addGoal(text: "Third", weekly: nil)) == nil && n.go("Ana", .addGoal(text: "Fourth", weekly: nil)) != nil)
+check("ten resolutions at most", (3...10).allSatisfy { n.go("Ana", .addGoal(text: "Number \($0)", weekly: nil)) == nil } && n.go("Ana", .addGoal(text: "One more", weekly: nil)) != nil)
 check("no two people share a name", (try? n.pact.join(id: "x", name: "ana ", now: n.now)) == nil)
 for i in 1..<10 { try! n.pact.join(id: "\(i)", name: "P\(i)", now: n.now) }
 check("ten people at most", (try? n.pact.join(id: "x", name: "Extra", now: n.now)) == nil)
@@ -161,6 +161,26 @@ var plans = GoalPlans(GoalPlans(Data()).changed("a") { $0.why = "Energy"; $0.sma
 check("a plan survives being saved, and others stay empty", plans["a"].why == "Energy" && plans["a"].reach == .stretch && plans["a"].snags.map(\.then) == ["Walk"] && plans["b"] == GoalPlan())
 check("a removed resolution takes its plan with it", GoalPlans(plans.without("a"))["a"] == GoalPlan())
 check("a snag is changed in place, and five is the most", { var p = plans["a"]; p.snags[0].then = "Rest"; p.keep(p.snags[0]); let one = p.snags.count; for i in 0..<9 { p.keep(.init(when: "\(i)", then: "")) }; return one == 1 && p.snags.count == 5 }())
+check("a promise to stop can name what it is, and nothing else can", {
+    let habit = Words.rot13("cbea"), quit = "Quit watching \(habit)"
+    var q = World("Ana", "Ben")
+    return Words.objectionable(habit) && Words.objectionable(quit) && !Words.objectionable(quit, quitting: true) && Words.objectionable("Quit \(bad)", quitting: true)
+        && q.go("Ana", .addGoal(text: "Watch \(habit)", weekly: nil)) != nil && q.go("Ben", .nudge(habit)) != nil
+        && q.go("Ana", .addGoal(text: quit, weekly: "No \(habit) for 5 days", hidden: true)) == nil && q.see("Ana").goals.last?.hidden == true
+}())
+check("first ideas fit the goal", {
+    func asks(_ text: String) -> Asks { Asks(text, shape: Pact.shape(of: text)) }
+    return asks("Get style").ideas[0] == "Plan one outfit" && asks("Get style").week == "Put together one new outfit" && asks("Save money for clothes").ideas[0] == "Just log it"
+        && asks("Quit smoking").week == "Go 5 days without it" && DayMarks.target(of: asks("Quit smoking").week) == 5 && asks("See more of the world").ideas == ["5 minutes", "Half of it", "Just once"]
+}())
+check("a goal about stopping something gets its own questions and ideas", {
+    func asks(_ text: String) -> Asks { Asks(text, shape: Pact.shape(of: text)) }
+    var plan = GoalPlan(); plan.small = "Leave the room"
+    let quit = asks("Stop scrolling in bed"), read = asks("Read more books"), save = asks("Save $1,000"), run = asks("Run every week")
+    return quit.stopping && asks("Give up soda").stopping && quit.small(plan) == "Leave the room" && read.small(plan) == "Leave the room still counts"
+        && !quit.ideas.contains("One page") && read.ideas.contains("One page") && !save.ideas.contains("One page") && !run.ideas.contains("One page")
+        && !read.stopping && !save.stopping && !run.stopping && Set(quit.obstacles.map(\.name)).isDisjoint(with: read.obstacles.map(\.name))
+}())
 check("the goal card saves only what was changed, and never half a plan", {
     let today = "2027-01-10", before = plans["a"], start = CardAnswers(before, today: today)
     var plan = before, card = start

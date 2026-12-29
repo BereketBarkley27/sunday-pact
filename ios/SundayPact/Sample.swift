@@ -11,6 +11,10 @@ import Foundation
         ("Sam", ["Work out every week", "Launch my portfolio"]), ("Maya", ["Run every week", "Cook at home more", "Learn Spanish"]),
         ("Theo", ["Stop scrolling in bed", "Read every night"]), ("Priya", ["Save $5,000", "Finish my novel"]), ("Jo", ["Run more often", "Read more"]),
     ]
+    /// `-myGoals "Get style; Quit smoking"` tries others, for pictures.
+    private static var mine: [String]? {
+        UserDefaults.standard.string(forKey: "myGoals")?.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+    }
     static let place = Place(key: key, me: "Sam")
     private static let key = GroupKey(String(repeating: "A", count: 43))!
 
@@ -55,7 +59,7 @@ import Foundation
         for (i, person) in people.enumerated() where stage != "alone" || i == 0 {
             let at = date(early, 12 + Double(i) / 10)
             try? pact.join(id: person.name, name: person.name, now: at)
-            for goal in person.goals { act(person.name, .addGoal(text: goal, weekly: nil), at.addingTimeInterval(9)) }
+            for goal in person.name == "Sam" ? mine ?? person.goals : person.goals { act(person.name, .addGoal(text: goal, weekly: nil), at.addingTimeInterval(9)) }
         }
         let sunday = date("2027-01-03", 18)
         func week(_ n: Int, from day: String = "2027-01-03") -> Date { date(Pact.shift(day, by: 7 * n), 18) }

@@ -272,9 +272,9 @@ private struct ResolutionPage: View {
     private var another: Bool { !store.draft.others.isEmpty }
 
     private var intro: String {
-        if another { return store.draft.others.count == 1 ? "This is your second. You can bring up to three." : "This is your third and last." }
-        if let found = store.found { return "You’re joining \(found.group). Bring one to three resolutions." }
-        return "Start with one. You can bring up to three."
+        if another { return "Add as many as you want to keep, up to ten." }
+        if let found = store.found { return "You’re joining \(found.group). Bring one resolution, or a few." }
+        return "Start with one. You can add the rest after."
     }
 }
 
@@ -293,6 +293,7 @@ private struct PromisePage: View {
             Field(label: "Each week I promise", prompt: "Do it once", text: $store.draft.weekly).submitLabel(.done)
             Text("Keep it and a leaf grows on your group’s tree. You can change it any time.")
                 .font(.body(14)).foregroundStyle(Color.muted)
+            PrivateToggle(isOn: Binding(get: { store.draft.hidden == true }, set: { store.draft.hidden = $0 }))
             if !store.draft.others.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Also this year").font(.body(13)).foregroundStyle(Color.muted)
