@@ -55,17 +55,20 @@ struct GoalPage: View {
                     PlanStem(goal: goal, year: state.year, today: state.today)
                 } aside: {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("How it’s going").font(.title(18)).accessibilityAddTraits(.isHeader)
                         YearCard(goal: goal, year: state.year)
                         MonthCard(goal: goal, today: state.today)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Toggle("Keep the words private", isOn: Binding(get: { goal.hidden }, set: { edit(.editGoal(id, hidden: $0)) })).tint(.leaf)
-                        Text("Friends still see whether you kept it.").font(.body(13)).foregroundStyle(Color.muted)
-                    }
-                    HStack(spacing: 8) {
-                        Button(goal.paused ? "Start again" : "Pause") { edit(.editGoal(id, status: goal.paused ? "active" : "paused")) }.buttonStyle(ChoiceButton())
-                        Button("Remove") { confirming = true }.buttonStyle(ChoiceButton())
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle(isOn: Binding(get: { goal.hidden }, set: { edit(.editGoal(id, hidden: $0)) })) {
+                                Text("Keep the words private").frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .tint(.leaf)
+                            Text("Friends still see whether you kept it.").font(.body(13)).foregroundStyle(Color.muted)
+                        }
+                        .padding(16).background(Color.card, in: .rect(cornerRadius: Corner.block))
+                        HStack(spacing: 12) {
+                            Button(goal.paused ? "Start again" : "Pause") { edit(.editGoal(id, status: goal.paused ? "active" : "paused")) }.buttonStyle(ChoiceButton())
+                            Button("Remove") { confirming = true }.buttonStyle(ChoiceButton())
+                        }
                     }
                 }
                 .padding(Device.isMac ? 28 : 20)

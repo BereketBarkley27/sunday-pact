@@ -161,6 +161,29 @@ var plans = GoalPlans(GoalPlans(Data()).changed("a") { $0.why = "Energy"; $0.sma
 check("a plan survives being saved, and others stay empty", plans["a"].why == "Energy" && plans["a"].reach == .stretch && plans["a"].snags.map(\.then) == ["Walk"] && plans["b"] == GoalPlan())
 check("a removed resolution takes its plan with it", GoalPlans(plans.without("a"))["a"] == GoalPlan())
 check("a snag is changed in place, and five is the most", { var p = plans["a"]; p.snags[0].then = "Rest"; p.keep(p.snags[0]); let one = p.snags.count; for i in 0..<9 { p.keep(.init(when: "\(i)", then: "")) }; return one == 1 && p.snags.count == 5 }())
+check("the goal card saves only what was changed, and never half a plan", {
+    let today = "2027-01-10", before = plans["a"], start = CardAnswers(before, today: today)
+    var plan = before, card = start
+    card.save(in: &plan, since: start, today: today)
+    let untouched = plan == before
+    plan.feeling = "Proud"  // from my other device, while the card is open
+    (card.why, card.when, card.habit) = (" " + String(repeating: "a", count: 300), "", "")
+    card.save(in: &plan, since: start, today: today)
+    let kept = plan.feeling == "Proud" && plan.why.count == 300 && plan.habit == nil && card.isHalf && plan.snags == before.snags
+    card.then = ""
+    card.save(in: &plan, since: start, today: today)
+    var new = GoalPlan(), first = CardAnswers(new, today: "2026-12-29")
+    let blank = first
+    (first.when, first.then, first.habit) = ("Tired", "Rest", "Read")
+    first.save(in: &new, since: blank, today: "2026-12-29")
+    return untouched && kept && plan.snags.isEmpty && new.snags.map(\.then) == ["Rest"] && new.season == "2027-01" && new.habit == .init(text: "Read", month: "2027-01")
+}())
+check("last month's habit is left alone by the goal card", {
+    var plan = GoalPlan(); plan.habit = .init(text: "Shoes", month: "2027-01")
+    let old = plan, start = CardAnswers(plan, today: "2027-02-10"); var card = start; card.why = "Energy"
+    card.save(in: &plan, since: start, today: "2027-02-10")
+    return start.habit.isEmpty && plan.habit == old.habit
+}())
 check("a tiny version reads as a sentence", plans["a"].smallCounts == "10 minutes still counts" && { var p = GoalPlan(); p.small = "one page"; return p.smallCounts == "One page still counts" && GoalPlan().smallCounts.isEmpty }())
 check("the year has four seasons, and the last week looks ahead", [("2027-01-05", "2027-01", "2027-03-31"), ("2027-03-24", "2027-01", "2027-03-31"), ("2027-03-25", "2027-04", "2027-06-30"), ("2026-12-27", "2027-01", "2027-03-31"), ("2027-11-02", "2027-10", "2027-12-31")].allSatisfy { Season($0).start == $1 && Season($0).lastDay == $2 })
 check("old snags ask for another look, new ones don't", !plans["a"].isStale(Season("2027-02-10")) && plans["a"].isStale(Season("2027-04-04")) && !GoalPlan().isStale(Season("2027-04-04")))

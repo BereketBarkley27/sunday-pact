@@ -90,12 +90,20 @@ struct Field: View {
     @Binding var text: String
     var limit = 80
     var lines = 1
+    var grows = false  // from one line; more than one always grows
+
+    private var left: Int { limit - text.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.body(13)).foregroundStyle(Color.muted).accessibilityHidden(true)
-            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.muted), axis: lines > 1 ? .vertical : .horizontal)
-                .lineLimit(lines, reservesSpace: lines > 1)
+            HStack {
+                Text(label).accessibilityHidden(true)
+                Spacer(minLength: 8)
+                if left <= min(40, limit / 4) { Text("\(max(left, 0)) left").monospacedDigit().accessibilityLabel("\(max(left, 0)) letters left") }
+            }
+            .font(.body(13)).foregroundStyle(Color.muted)
+            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.muted), axis: lines > 1 || grows ? .vertical : .horizontal)
+                .lineLimit(lines...(lines > 1 || grows ? 12 : 1))
                 .textFieldStyle(.plain)
                 .font(.body(15))
                 .foregroundStyle(Color.ink)
@@ -138,8 +146,4 @@ struct LeafShape: InsettableShape {
     }
 
     func inset(by amount: CGFloat) -> LeafShape { LeafShape(inset: inset + amount) }
-}
-
-extension String {
-    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

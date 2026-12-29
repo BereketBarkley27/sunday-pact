@@ -10,7 +10,7 @@ extension View {
     func planPopup(_ part: Binding<PlanPart?>, goal: Goal, today: String) -> some View {
         sheet(item: part) { part in
             switch part {
-            case .card: CardPopup(goal: goal)
+            case .card: CardPage(goal: goal, today: today)
             case .season: SeasonPage(goal: goal, today: today)
             case .habit: HabitPopup(goal: goal, today: today)
             case .promise: PromisePopup(goal: goal)
@@ -63,10 +63,10 @@ struct PlanStem: View {
             HStack {
                 Text(String(year)).font(.strong(14))
                 Spacer()
-                Button { open = .card } label: { Text(plan.why.isEmpty ? "Fill in" : "Edit").font(.strong(14)).frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect) }
-                    .accessibilityLabel(plan.why.isEmpty ? "Fill in your goal card" : "Edit your goal card")
+                Button { open = .card } label: { Text(plan == GoalPlan() ? "Fill in" : "Edit").font(.strong(14)).frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect) }
+                    .accessibilityLabel(plan == GoalPlan() ? "Fill in your goal card" : "Edit your goal card")
             }
-            .foregroundStyle(Color.onBand).padding(.horizontal, 20).background(Color.band)
+            .foregroundStyle(Color.onBand).padding(.horizontal, 16).background(Color.band)
             line("I want to") { Text(goal.text).font(.title(20)).accessibilityAddTraits(.isHeader) }
             rule
             line("How hard is it?") {
@@ -82,7 +82,7 @@ struct PlanStem: View {
             rule
             line("Why it matters") {
                 if plan.why.isEmpty { empty("What would it change for you?") } else {
-                    Text(plan.why).font(.title(20)).underline(true, color: .petal)
+                    Text(plan.why).font(plan.why.count > 80 ? .body(15) : .title(20))  // a few words stand out, a few sentences are for reading
                 }
             }
             rule
@@ -104,7 +104,7 @@ struct PlanStem: View {
             Text(label).font(.body(13)).foregroundStyle(Color.muted)
             content()
         }
-        .padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // The steps
@@ -257,30 +257,89 @@ struct RoughDay: View {
 
 // Pop-ups
 
-private struct CardPopup: View {
+/// Every question about a goal in one place. Any of them can wait.
+private struct CardPage: View {
     let goal: Goal
+    let today: String
     @AppStorage(GoalPlans.place) private var stored = Data()
     @Environment(\.dismiss) private var dismiss
-    @State private var why = ""
-    @State private var feeling = ""
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var answers: CardAnswers
+    @State private var start: CardAnswers
+    @FocusState private var writing: Question?
+
+    private enum Question { case why, feeling, when, then, habit, small }
+
+    init(goal: Goal, today: String) {
+        (self.goal, self.today) = (goal, today)
+        let now = CardAnswers(GoalPlans(UserDefaults.standard.data(forKey: GoalPlans.place) ?? Data())[goal.id], today: today)
+        (_answers, _start) = (State(initialValue: now), State(initialValue: now))
+    }
 
     var body: some View {
-        Popup {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Your goal card").font(.title(21)).accessibilityAddTraits(.isHeader)
-                Text("\(goal.text). Read this again when it gets hard.").font(.body(14)).foregroundStyle(Color.muted)
+        let plan = GoalPlans(stored)[goal.id], month = Day.month(CardAnswers.month(plan, today: today))
+        ScrollViewReader { page in ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Your goal card").font(.title(21)).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        CloseButton { dismiss() }
+                    }
+                    Text("\(goal.text). Read this again when it gets hard.").font(.body(14)).foregroundStyle(Color.muted)
+                    Text("Only you see this. Skip anything you’re not ready for.").font(.body(14)).foregroundStyle(Color.muted)
+                }
+                .arrive()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("How hard is it?").font(.body(13)).foregroundStyle(Color.muted)
+                    HStack(spacing: 8) {
+                        ForEach(GoalPlan.Reach.allCases, id: \.self) { reach in
+                            Button(reach.name) { answers.reach = answers.reach == reach ? nil : reach }
+                                .buttonStyle(ChoiceButton(picked: answers.reach == reach)).accessibilityAddTraits(answers.reach == reach ? .isSelected : [])
+                        }
+                    }
+                    .sensoryFeedback(.selection, trigger: answers.reach)
+                }
+                .arrive(1)
+                Field(label: "Why it matters", prompt: "What would it change for you?", text: $answers.why, limit: GoalPlan.longest, lines: 2).focused($writing, equals: .why).id(Question.why).arrive(2)
+                Field(label: "How I’ll feel in December", prompt: "Proud I stuck with it", text: $answers.feeling, limit: GoalPlan.longest, lines: 2).focused($writing, equals: .feeling).id(Question.feeling).arrive(3)
+                VStack(alignment: .leading, spacing: 12) {
+                    Field(label: "What could stop me", prompt: "I’m too tired after work", text: $answers.when, limit: GoalPlan.line, grows: true).focused($writing, equals: .when).id(Question.when)
+                    Field(label: "When that happens, I’ll", prompt: "Do 10 minutes, then stop", text: $answers.then, limit: GoalPlan.line, grows: true).focused($writing, equals: .then).id(Question.then)
+                    if answers.isHalf {
+                        Text("Fill in both of these, or leave both empty.").font(.body(13)).foregroundStyle(Color.leaf)
+                    } else if plan.snags.count > 1 {
+                        Text("You have \(plan.snags.count - 1) more on the goal’s page.").font(.body(13)).foregroundStyle(Color.muted)
+                    }
+                }
+                .arrive(4)
+                Field(label: "One habit: every day in \(month) I’ll", prompt: "Put my shoes by the door", text: $answers.habit, limit: GoalPlan.line, grows: true).focused($writing, equals: .habit).id(Question.habit).arrive(5)
+                Field(label: "On a rough day, I’ll still do", prompt: "10 minutes", text: $answers.small, limit: GoalPlan.tiny).focused($writing, equals: .small).id(Question.small).arrive(6)
             }
-            .arrive()
-            Field(label: "Why it matters", prompt: "What would it change for you?", text: $why, limit: 80, lines: 2).arrive(1)
-            Field(label: "How I’ll feel in December", prompt: "Proud I stuck with it", text: $feeling, limit: 80, lines: 2).arrive(2)
-            Text("Only you see this.").font(.body(13)).foregroundStyle(Color.muted).arrive(3)
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: writing) { _, now in if let now { withAnimation(calm ? nil : .snappy) { page.scrollTo(now) } } }  // Tab can reach one that is out of sight
+        }
+        .font(.body(15)).foregroundStyle(Color.ink).background(Color.page)
+        .safeAreaInset(edge: .bottom) {
             Button("Save my card") {
-                stored = GoalPlans(stored).changed(goal.id) { ($0.why, $0.feeling) = (why.trimmed, feeling.trimmed) }
+                stored = GoalPlans(stored).changed(goal.id) { answers.save(in: &$0, since: start, today: today) }
                 dismiss()
             }
-            .buttonStyle(MainButton()).arrive(4)
+            .buttonStyle(MainButton()).disabled(answers.isHalf).padding(20).background(Color.page)
         }
-        .onAppear { (why, feeling) = (GoalPlans(stored)[goal.id].why, GoalPlans(stored)[goal.id].feeling) }
+        .sheetSize(480, 660)
+        .presentationCornerRadius(Corner.sheet)
+        .interactiveDismissDisabled(answers != start)  // a stray swipe doesn't lose what I wrote
+        #if os(macOS)
+        .task {  // the Mac starts in the first answer with all of it selected, so one key would wipe it
+            guard !start.why.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(50))
+            writing = nil
+            NSApp.keyWindow?.makeFirstResponder(nil)
+        }
+        #endif
     }
 }
 
@@ -450,8 +509,8 @@ private struct SnagPopup: View {
                 }
                 .arrive(1)
             }
-            Field(label: "If", prompt: "I’m too tired after work", text: $snag.when, limit: 60).arrive(2)
-            Field(label: "Then I’ll", prompt: "Put my shoes on and walk 10 minutes", text: $snag.then, limit: 80).arrive(3)
+            Field(label: "If", prompt: "I’m too tired after work", text: $snag.when, limit: GoalPlan.line, grows: true).arrive(2)
+            Field(label: "Then I’ll", prompt: "Put my shoes on and walk 10 minutes", text: $snag.then, limit: GoalPlan.line, grows: true).arrive(3)
             VStack(spacing: 4) {
                 Button("Save my plan") {
                     stored = GoalPlans(stored).changed(goal.id) {
@@ -492,12 +551,12 @@ private struct HabitPopup: View {
                 Text(time == .over ? lookBack(plan) : "Practice it every day this month. It’s easier to keep one than three.").font(.body(14)).foregroundStyle(Color.muted)
             }
             .arrive()
-            Field(label: "Every day I’ll", prompt: "Put my shoes by the door", text: $text, limit: 60).arrive(1)
+            Field(label: "Every day I’ll", prompt: "Put my shoes by the door", text: $text, limit: GoalPlan.line, grows: true).arrive(1)
             if text.trimmed.isEmpty, !ideas(plan).isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("From your plans").font(.body(13)).foregroundStyle(Color.muted)
                     ForEach(ideas(plan), id: \.self) { idea in
-                        Button { text = String(idea.prefix(60)) } label: {
+                        Button { text = idea } label: {
                             Text(idea).font(.body(14)).multilineTextAlignment(.leading).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
                                 .background(Color.card, in: .rect(cornerRadius: Corner.block)).contentShape(.rect)
                         }
@@ -548,7 +607,7 @@ private struct SmallPopup: View {
                 Text("\(goal.text). What could you do even on your worst day?").font(.body(14)).foregroundStyle(Color.muted)
             }
             .arrive()
-            Field(label: "On a rough day I’ll do", prompt: "10 minutes", text: $text, limit: 40).arrive(1)
+            Field(label: "On a rough day I’ll do", prompt: "10 minutes", text: $text, limit: GoalPlan.tiny).arrive(1)
             HStack(spacing: 8) {
                 ForEach(Self.ideas, id: \.self) { idea in
                     Button(idea) { text = idea }.buttonStyle(ChoiceButton(picked: text == idea)).minimumScaleFactor(0.8)

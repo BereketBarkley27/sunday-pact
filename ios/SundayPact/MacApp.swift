@@ -287,7 +287,7 @@ struct MenuCard: View {
     }
 
     #if DEBUG
-    /// `-steps "544,454; type Good week; esc"` clicks those points of the front window, from its top left, and types or presses Esc, before the
+    /// `-steps "544,454; type Good week; esc"` clicks those points of the front window, from its top left, and types or presses Esc or Tab, before the
     /// picture. "cmd 2" presses those keys, "pick Take the Tour" chooses that from the menus, and "menu bar" opens the card. They are real mouse events, so this tries the buttons themselves.
     private func act(on window: NSWindow) async {
         let steps = (UserDefaults.standard.string(forKey: "steps") ?? "").split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -303,6 +303,9 @@ struct MenuCard: View {
                     NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
                                      context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53).map { NSApp.sendEvent($0) }
                 }
+            } else if step == "tab" {
+                NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
+                                 context: nil, characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48).map { front.sendEvent($0) }
             } else if step.hasPrefix("cmd ") {
                 let key = String(step.dropFirst(4)), code = ["1": 18, "2": 19][key] ?? 0
                 NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,

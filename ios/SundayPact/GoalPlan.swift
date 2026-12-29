@@ -13,6 +13,7 @@ struct GoalPlan: Codable, Equatable {
     struct Habit: Codable, Equatable { var text, month: String }  // the month it is for, "2027-01"
 
     static let mostSnags = 5
+    static let longest = 600, line = 200, tiny = 80  // letters in a reason, in one line of a plan, and in the tiny version
     var reach: Reach?
     var why = ""
     var feeling = ""
@@ -36,6 +37,42 @@ struct GoalPlan: Codable, Equatable {
         guard let habit else { return .none }
         let month = String(today.prefix(7))
         return habit.month == month ? .now : habit.month > month ? .later : .over
+    }
+}
+
+/// Everything the goal card asks, as it is being filled in. Only what I change is saved, so an answer that arrives from my other device meanwhile stays.
+struct CardAnswers: Equatable {
+    var reach: GoalPlan.Reach?
+    var why, feeling, when, then, habit, small: String
+    private let snag: String
+
+    init(_ plan: GoalPlan, today: String) {
+        let first = plan.snags.first
+        (reach, why, feeling, small) = (plan.reach, plan.why, plan.feeling, plan.small)
+        (snag, when, then) = (first?.id ?? UUID().uuidString, first?.when ?? "", first?.then ?? "")
+        habit = plan.habitTime(today) == .over ? "" : plan.habit?.text ?? ""  // last month's is looked back on in its own pop-up
+    }
+
+    /// What could stop me is only useful together with what I'll do then.
+    var isHalf: Bool { when.trimmed.isEmpty != then.trimmed.isEmpty }
+
+    /// The month the habit is for.
+    static func month(_ plan: GoalPlan, today: String) -> String {
+        plan.habitTime(today) == .now ? plan.habit?.month ?? "" : Season.habitMonth(today)
+    }
+
+    func save(in plan: inout GoalPlan, since start: CardAnswers, today: String) {
+        if reach != start.reach { plan.reach = reach }
+        if why != start.why { plan.why = why.trimmed }
+        if feeling != start.feeling { plan.feeling = feeling.trimmed }
+        if small != start.small { plan.small = small.trimmed }
+        if habit != start.habit { plan.habit = habit.trimmed.isEmpty ? nil : .init(text: habit.trimmed, month: Self.month(plan, today: today)) }
+        if (when, then) != (start.when, start.then), !isHalf {
+            if when.trimmed.isEmpty { plan.snags.removeAll { $0.id == snag } } else {
+                plan.keep(.init(id: snag, when: when.trimmed, then: then.trimmed))
+                plan.season = Season(today).start
+            }
+        }
     }
 }
 
@@ -84,4 +121,8 @@ struct Season: Equatable {
 
     /// The month a new habit is for.
     static func habitMonth(_ today: String) -> String { String(Pact.shift(today, by: 7).prefix(7)) }
+}
+
+extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
