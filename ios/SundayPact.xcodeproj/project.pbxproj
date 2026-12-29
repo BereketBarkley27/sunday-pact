@@ -171,7 +171,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = SundayPactMac.entitlements;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "New Me";
@@ -199,7 +199,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = SundayPactMac.entitlements;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "New Me";
@@ -226,7 +226,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = WidgetsMac.entitlements;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "New Me";
@@ -247,7 +247,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = WidgetsMac.entitlements;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "New Me";

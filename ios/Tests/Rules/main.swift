@@ -171,6 +171,8 @@ check("a promise to stop can name what it is, and nothing else can", {
 check("first ideas fit the goal", {
     func asks(_ text: String) -> Asks { Asks(text, shape: Pact.shape(of: text)) }
     return asks("Get style").ideas[0] == "Plan one outfit" && asks("Get style").week == "Put together one new outfit" && asks("Save money for clothes").ideas[0] == "Just log it"
+        && asks("Create more than I consume").ideas[0] == "One small thing" && asks("Start creating my style for clothing").ideas[0] == "Plan one outfit"
+        && asks("Be kinder and more charitable").week == "Do something kind 3 days" && asks("Run/workout every day").week == "Get moving 5 days"
         && asks("Quit smoking").week == "Go 5 days without it" && DayMarks.target(of: asks("Quit smoking").week) == 5 && asks("See more of the world").ideas == ["5 minutes", "Half of it", "Just once"]
 }())
 check("a goal about stopping something gets its own questions and ideas", {

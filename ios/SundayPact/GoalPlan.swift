@@ -91,7 +91,8 @@ struct Asks {
         func has(_ words: String) -> Bool { text.range(of: "\\b(\(words))\\b", options: [.regularExpression, .caseInsensitive]) != nil }
         let topic = shape == "stop" ? nil : Self.topics.first { has($0.words) }
         stopping = shape == "stop"
-        week = stopping ? "Go 5 days without it" : topic?.week ?? Pact.shapes[shape]?.week ?? "Do it 3 times"
+        let first = topic?.week ?? Pact.shapes[shape]?.week ?? "Do it 3 times"
+        week = stopping ? "Go 5 days without it" : has("every ?day|daily") ? first.replacingOccurrences(of: "3 times", with: "5 days") : first
         ideas = stopping ? ["Wait 10 minutes", "Leave the room", "Text a friend"] : topic?.ideas
             ?? (shape == "number" ? ["Just log it", "A small amount", "5 minutes"] : shape == "project" ? ["10 minutes", "One small step", "Just open it"] : ["5 minutes", "Half of it", "Just once"])
     }
@@ -108,6 +109,8 @@ struct Asks {
         ("clean|cleaning|tidy|organized?|declutter", "Clear one spot 3 times", ["One drawer", "5 minutes", "Make my bed"]),
         ("friends?|family|mom|dad|social|people|dating", "Reach out to someone twice", ["Send one text", "A quick call", "Say thank you"]),
         ("pray|prayer|church|bible|meditate|meditation|mindful", "Take time for it 5 days", ["One minute", "3 slow breaths", "One line"]),
+        ("kind|kinder|kindness|charity|charitable|generous|giving|give back|volunteer|donate", "Do something kind 3 days", ["Say thank you", "Check on someone", "Give a little"]),
+        ("create|creating|creative|creator", "Make something 3 times", ["One small thing", "10 minutes", "Note one idea"]),
         ("guitar|piano|music|sing|draw|drawing|paint|painting|language|spanish|french|study|studying|code|coding", "Practice 3 times", ["5 minutes", "One small try", "Just open it"]),
     ]
 
