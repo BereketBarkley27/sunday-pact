@@ -109,7 +109,7 @@ struct Asks {
         ("clean|cleaning|tidy|organized?|declutter", "Clear one spot 3 times", ["One drawer", "5 minutes", "Make my bed"]),
         ("friends?|family|mom|dad|social|people|dating", "Reach out to someone twice", ["Send one text", "A quick call", "Say thank you"]),
         ("pray|prayer|church|bible|meditate|meditation|mindful", "Take time for it 5 days", ["One minute", "3 slow breaths", "One line"]),
-        ("kind|kinder|kindness|charity|charitable|generous|giving|give back|volunteer|donate", "Do something kind 3 days", ["Say thank you", "Check on someone", "Give a little"]),
+        ("kind|kinder|kindness|charity|charitable|generous|giving|give back|volunteer|donate", "Do something kind 3 days", ["Say thank you", "Text someone", "Give a little"]),
         ("create|creating|creative|creator", "Make something 3 times", ["One small thing", "10 minutes", "Note one idea"]),
         ("guitar|piano|music|sing|draw|drawing|paint|painting|language|spanish|french|study|studying|code|coding", "Practice 3 times", ["5 minutes", "One small try", "Just open it"]),
     ]
