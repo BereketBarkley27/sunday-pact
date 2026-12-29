@@ -14,7 +14,7 @@ Everyone in a group has the key to all of it. "Hidden until you post" is kept by
 
 ## iPhone and Mac
 
-Both run the same screens. `Device.swift` holds what differs, and `MacApp.swift` is the Mac's window, menus and menu bar card. The Mac finds the group by itself, because the group's key is in iCloud Keychain. Marked days and goal plans are private, so they go through the person's own iCloud instead (`Linked.swift`). Each device writes only its own copy, and `Ledger.swift` puts them together so the last change to each day or field wins.
+Both run the same screens. `Device.swift` holds what differs, and `MacApp.swift` is the Mac's window, menus and menu bar card. `Tour.swift` shows a new person around that window, and `Checklist.swift` is the short list on Today that follows it. The Mac finds the group by itself, because the group's key is in iCloud Keychain. Marked days and goal plans are private, so they go through the person's own iCloud instead (`Linked.swift`). Each device writes only its own copy, and `Ledger.swift` puts them together so the last change to each day or field wins.
 
 ## Try it
 

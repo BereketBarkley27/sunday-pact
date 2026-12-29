@@ -19,16 +19,37 @@ private struct Appearance: NSViewRepresentable {
     static let shared = MacPlace()
     var screen = Screen(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .today
     var practicing = false
+    var touring: TourStop?
     var taps = 0  // goes up when the sidebar is clicked, so a screen's own pages close
 
-    func go(_ screen: Screen) { (self.screen, taps) = (screen, taps + 1) }
+    func go(_ screen: Screen) {
+        (self.screen, taps) = (screen, taps + 1)
+        if screen == .tree && touring == nil { FirstTry.did(.tree) }
+    }
+
+    /// Starts the tour, or moves it to another stop.
+    func tour(from stop: TourStop = TourStop(rawValue: Launch.number("tourStop")) ?? .sidebar) {
+        touring = stop
+        if screen != stop.screen { go(stop.screen) }
+    }
 }
 
 struct MacScenes: Scene {
     let store: Store
     @AppStorage("look") private var look = Look.system
     @AppStorage("menuBar") private var menuBar = true
+    @AppStorage("checklistHidden") private var checklistHidden = false
+    @AppStorage("tried") private var tried = ""
+    @Environment(\.openWindow) private var openWindow
     private var place: MacPlace { .shared }
+    /// There is a week on screen. Asked when a menu item is picked, since the menus don't hear about it by themselves.
+    private var ready: Bool { store.finishedSetup && store.state != nil }
+
+    /// The menus work with the window closed too.
+    private func inWindow(_ act: () -> Void) {
+        openWindow(id: "main")
+        act()
+    }
 
     var body: some Scene {
         Window("New Me", id: "main") {
@@ -49,18 +70,31 @@ struct MacScenes: Scene {
         .defaultSize(width: 1220, height: 800)
         .commands {
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { place.go(.settings) }.keyboardShortcut(",")
+                Button("Settings…") { inWindow { place.go(.settings) } }.keyboardShortcut(",")
             }
             CommandGroup(before: .sidebar) {
                 ForEach(Array(Screen.allCases.dropLast().enumerated()), id: \.element) { i, screen in
-                    Button(screen.name) { place.go(screen) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+                    Button(screen.name) {
+                        inWindow { place.go(screen) }
+                        if NSApp.currentEvent?.type == .keyDown { FirstTry.did(.shortcut) }  // the keys, not the menu
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
                 }
                 Divider()
                 Button("Refresh") { Task { await store.load() } }.keyboardShortcut("r")
                 Divider()
             }
             CommandGroup(replacing: .help) {
-                Button("How It Works") { place.practicing = true }
+                Button("Take the Tour") { inWindow { if ready { place.tour(from: .sidebar) } } }
+                Button("Show the Checklist") {
+                    inWindow {
+                        guard ready else { return }
+                        if !checklistHidden || FirstTry.tried(tried).count == FirstTry.allCases.count { tried = "" }
+                        checklistHidden = false
+                        place.go(.today)
+                    }
+                }
+                Button("How It Works") { inWindow { place.practicing = true } }
                 Link("Group Rules", destination: Site.page("rules.html"))
                 Link("Privacy", destination: Site.page("privacy.html"))
             }
@@ -86,6 +120,7 @@ struct MacView: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var covered = false
     @State private var showingGroup = false
+    @AppStorage("toured") private var toured = false
     private var place: MacPlace { .shared }
 
     var body: some View {
@@ -105,7 +140,9 @@ struct MacView: View {
             .frame(maxWidth: 1240).frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.page)
         }
-        .overlay { BadgeCelebration(state: state, held: covered) }
+        .overlay { BadgeCelebration(state: state, held: covered || !toured || place.touring != nil) }
+        .tour(state)
+        .onChange(of: state.boosts.sent.count) { old, new in if new > old { FirstTry.did(.root) } }
         .cover(isPresented: $place.practicing) { PracticeWeek(again: true) { place.practicing = false } }
         .sheet(isPresented: $showingGroup) { GroupPage() }
         .task {  // the window can stay open for days, so it looks for news and a new day by itself
@@ -118,21 +155,24 @@ struct MacView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(Screen.allCases, id: \.self) { screen in
-                let on = place.screen == screen
-                Button { place.go(screen) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: screen.icon).font(.system(size: 15)).frame(width: 22)
-                        Text(screen.name).font(on ? .strong(14) : .body(14))
-                        Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Screen.allCases, id: \.self) { screen in
+                    let on = place.screen == screen
+                    Button { place.go(screen) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: screen.icon).font(.system(size: 15)).frame(width: 22)
+                            Text(screen.name).font(on ? .strong(14) : .body(14))
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(on ? Color.leaf : .ink)
+                        .padding(.horizontal, 10).frame(minHeight: 36)
+                        .background(on ? Color.well : .clear, in: .rect(cornerRadius: Corner.control)).contentShape(.rect)
                     }
-                    .foregroundStyle(on ? Color.leaf : .ink)
-                    .padding(.horizontal, 10).frame(minHeight: 36)
-                    .background(on ? Color.well : .clear, in: .rect(cornerRadius: Corner.control)).contentShape(.rect)
+                    .buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
                 }
-                .buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
+                .animation(calm ? nil : .snappy(duration: 0.18), value: place.screen)
             }
-            .animation(calm ? nil : .snappy(duration: 0.18), value: place.screen)
+            .tourSpot(.sidebar)
             Spacer()
             Divider().overlay(Color.line).padding(.bottom, 10)
             Button { showingGroup = true } label: {
@@ -216,16 +256,21 @@ struct MenuCard: View {
                 Text(goal.weekly).lineLimit(1)
                 Spacer(minLength: 8)
                 if !small.isEmpty, days.contains(today), !marks.has(goal.id, today) {
-                    Button(small) { saved = marks.toggled(goal.id, today) }.font(.body(13)).foregroundStyle(Color.leaf).lineLimit(1)
+                    Button(small) { mark(goal.id, today, marks) }.font(.body(13)).foregroundStyle(Color.leaf).lineLimit(1)
                         .help("On a rough day, your tiny version counts too").accessibilityHint("Marks today")
                 }
             }
             HStack(spacing: 0) {
                 ForEach(days, id: \.self) { day in
-                    DayLeaf(day: day, label: Day.letter(day), on: marks.has(goal.id, day), today: today) { saved = marks.toggled(goal.id, day) }
+                    DayLeaf(day: day, label: Day.letter(day), on: marks.has(goal.id, day), today: today) { mark(goal.id, day, marks) }
                 }
             }
         }
+    }
+
+    private func mark(_ goal: String, _ day: String, _ marks: DayMarks) {
+        if !marks.has(goal, day) { FirstTry.did(.menuBar) }
+        saved = marks.toggled(goal, day)
     }
 
     private func open(_ screen: Screen? = nil) {
@@ -243,7 +288,7 @@ struct MenuCard: View {
 
     #if DEBUG
     /// `-steps "544,454; type Good week; esc"` clicks those points of the front window, from its top left, and types or presses Esc, before the
-    /// picture. "menu bar" opens the card. They are real mouse events, so this tries the buttons themselves.
+    /// picture. "cmd 2" presses those keys, "pick Take the Tour" chooses that from the menus, and "menu bar" opens the card. They are real mouse events, so this tries the buttons themselves.
     private func act(on window: NSWindow) async {
         let steps = (UserDefaults.standard.string(forKey: "steps") ?? "").split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
         for (n, step) in steps.enumerated() {
@@ -258,6 +303,16 @@ struct MenuCard: View {
                     NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
                                      context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53).map { NSApp.sendEvent($0) }
                 }
+            } else if step.hasPrefix("cmd ") {
+                let key = String(step.dropFirst(4)), code = ["1": 18, "2": 19][key] ?? 0
+                NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
+                                 context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: UInt16(code)).map { NSApp.postEvent($0, atStart: false) }
+            } else if step.hasPrefix("pick ") {
+                let menus = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
+                menus.forEach { $0.update() }
+                let found = menus.lazy.compactMap { menu in menu.items.firstIndex { $0.title == step.dropFirst(5) && $0.isEnabled }.map { (menu, $0) } }.first
+                found.map { $0.performActionForItem(at: $1) }
+                did = found != nil
             } else if step.hasPrefix("type ") {
                 did = (front.firstResponder as? NSTextView)?.insertText(String(step.dropFirst(5)), replacementRange: NSRange(location: NSNotFound, length: 0)) != nil
             } else {

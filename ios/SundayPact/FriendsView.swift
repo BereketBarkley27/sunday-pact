@@ -22,8 +22,8 @@ struct FriendsView: View {
                             .accessibilityLabel("\(state.members.count) people, room for \(Pact.mostMembers)")
                     }
                     Columns {
-                        buddyCard
-                        if !others.isEmpty { everyone }
+                        if others.isEmpty { buddyCard.tourSpot(.friends) } else { buddyCard }
+                        if !others.isEmpty { everyone.tourSpot(.friends) }
                         #if os(macOS)
                         if others.isEmpty { TreeCard(state: state, paused: false) }
                         #endif

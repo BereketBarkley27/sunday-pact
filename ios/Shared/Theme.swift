@@ -46,12 +46,13 @@ extension Font {
 }
 
 struct MainButton: ButtonStyle {
+    var height: CGFloat = 50
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.strong(15))
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: height)
             .background(enabled ? Color.leaf : .well, in: .rect(cornerRadius: Corner.control))
             .foregroundStyle(enabled ? Color.onLeaf : .muted)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)

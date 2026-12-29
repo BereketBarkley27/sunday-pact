@@ -11,6 +11,8 @@ struct TodayView: View {
     @State private var resting = false
     #if os(macOS)
     @State private var friend: Member?
+    @AppStorage("toured") private var toured = false
+    @AppStorage("checklistHidden") private var checklistHidden = false
     #endif
     @AppStorage(DayMarks.place) private var saved = Data()
     @AppStorage("reviewed") private var reviewed = ""  // the last month looked back on
@@ -48,6 +50,7 @@ struct TodayView: View {
                     #endif
                 } aside: {
                     #if os(macOS)
+                    if toured && !checklistHidden { Checklist(state: state).arrive(1).transition(soft) }
                     Button { open(.tree) } label: { TreeCard(state: state, paused: covered) }.buttonStyle(PressStyle()).accessibilityHint("Opens the tree").arrive(2)
                     #endif
                     if hasNews { section("From your friends") { news }.arrive(4).transition(.asymmetric(insertion: .identity, removal: .opacity)) }
@@ -58,6 +61,9 @@ struct TodayView: View {
             }
             .padding(Device.isMac ? 28 : 20)
             .animation(calm ? nil : .snappy, value: cards)
+            #if os(macOS)
+            .animation(calm ? nil : .snappy, value: checklistHidden)
+            #endif
         }
         .refreshable { await store.load() }
         .background(Color.page)
@@ -87,7 +93,7 @@ struct TodayView: View {
                 #if os(macOS)
                 ViewThatFits(in: .horizontal) {
                     pairs.frame(minWidth: 560)
-                    VStack(spacing: 12) { ForEach(soFar.goals) { PromiseDays(goal: $0, sunday: marking, today: state.today) } }
+                    VStack(spacing: 12) { ForEach(soFar.goals) { days($0) } }
                 }
                 #else
                 ForEach(soFar.goals) { PromiseDays(goal: $0, sunday: marking, today: state.today) }
@@ -98,13 +104,19 @@ struct TodayView: View {
     }
 
     #if os(macOS)
+    /// The tour points at the first one.
+    @ViewBuilder private func days(_ goal: Goal) -> some View {
+        let one = PromiseDays(goal: goal, sunday: marking, today: state.today)
+        if goal.id == soFar.goals.first?.id { one.tourSpot(.days) } else { one }
+    }
+
     /// Two promises across, where the window has the room.
     private var pairs: some View {
         let goals = soFar.goals
         return VStack(spacing: 12) {
             ForEach(Array(stride(from: 0, to: goals.count, by: 2)), id: \.self) { i in
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(goals[i..<min(i + 2, goals.count)]) { PromiseDays(goal: $0, sunday: marking, today: state.today) }
+                    ForEach(goals[i..<min(i + 2, goals.count)]) { days($0) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

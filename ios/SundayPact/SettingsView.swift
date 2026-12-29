@@ -68,6 +68,16 @@ struct SettingsView: View {
                             }
                             .foregroundStyle(Color.ink).frame(minHeight: 32).contentShape(.rect)
                         }
+                        #if os(macOS)
+                        Button { MacPlace.shared.tour(from: .sidebar) } label: {
+                            HStack {
+                                Text("Take the tour")
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted).accessibilityHidden(true)
+                            }
+                            .foregroundStyle(Color.ink).frame(minHeight: 32).contentShape(.rect)
+                        }
+                        #endif
                         link("Group rules", "rules.html")
                         link("Privacy", "privacy.html")
                         link("Contact", "rules.html#contact")

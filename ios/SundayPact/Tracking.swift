@@ -42,7 +42,12 @@ struct PromiseDays: View {
                 if let target, target > 1 { ProgressLine(part: Double(done) / Double(target)) }
                 HStack(spacing: 0) {
                     ForEach(days, id: \.self) { day in
-                        DayLeaf(day: day, label: Day.letter(day), on: marks.has(goal.id, day), today: today) { saved = marks.toggled(goal.id, day) }
+                        DayLeaf(day: day, label: Day.letter(day), on: marks.has(goal.id, day), today: today) {
+                            #if os(macOS)
+                            if !marks.has(goal.id, day) { FirstTry.did(.mark) }
+                            #endif
+                            saved = marks.toggled(goal.id, day)
+                        }
                     }
                 }
                 .sensoryFeedback(.selection, trigger: done)

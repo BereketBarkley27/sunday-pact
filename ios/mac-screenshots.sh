@@ -14,7 +14,7 @@ shoot() {  # name, sample stage, tab, extra launch arguments
   local want=${#only[@]} one
   for one in ${only[@]+"${only[@]}"}; do [[ $1 == *$one* ]] && want=0; done
   [ "$want" = 0 ] || return 0
-  local args=(-demo "$2" -badges off -look light -startTab "$3" -menuBar NO -ApplePersistenceIgnoreState YES -shot "$out/$1")
+  local args=(-demo "$2" -badges off -toured YES -checklistHidden YES -look light -startTab "$3" -menuBar NO -ApplePersistenceIgnoreState YES -shot "$out/$1")
   [ "$2" = none ] || args+=(-finishedSetup YES)
   while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 0.2; done
   "$app" "${args[@]}" "${@:4}" >/dev/null 2>&1 &
@@ -53,6 +53,9 @@ shoot 33-tiny april you -open small
 shoot 34-add bloom you -open add
 shoot 40-menu midweek today -open menu
 shoot 40-menu-dark midweek today -open menu -look dark
+for stop in 0 1 2 3 4; do shoot "41-tour-$stop" midweek today -toured NO -tourStop "$stop" -after 4.5; done
+shoot 41-tour-days-dark midweek today -toured NO -tourStop 1 -after 4.5 -look dark
+shoot 42-checklist midweek today -checklistHidden NO -tried "mark tree"
 for part in 0 1 2 3; do shoot "50-practice-$part" none today -practiced NO -onboardingStep practice -practicePart $part; done
 shoot 51-resolution none today -onboardingStep resolution
 shoot 52-promise none today -onboardingStep promise

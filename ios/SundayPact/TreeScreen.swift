@@ -29,7 +29,7 @@ struct TreeScreen: View {
                 }
                 .buttonStyle(PressStyle()).accessibilityHint("Shows everyone in the group")
                 Columns(spacing: 20) {
-                    Button { explaining = true } label: { TreeCard(state: state, paused: covered) }.buttonStyle(PressStyle()).accessibilityHint("Explains how the tree grows")
+                    Button { explaining = true } label: { TreeCard(state: state, paused: covered) }.buttonStyle(PressStyle()).accessibilityHint("Explains how the tree grows").tourSpot(.tree)
                 #if os(macOS)
                     if !state.group.stake.isEmpty { StakeCard(stake: state.group.stake) }
                     if state.round != nil { VStack(alignment: .leading, spacing: 14) { TreeLines(state: state) }.padding(.top, 4) }  // before that, the list has them
