@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One promise this week: how far along it is, and the days I worked on it. The marks stay on this phone.
+/// One promise this week: how far along it is, and the days I worked on it. Only my own devices share the marks.
 struct PromiseDays: View {
     let goal: Goal
     let sunday: String?  // nil when there is nothing to mark
@@ -50,7 +50,7 @@ struct PromiseDays: View {
                 if days.contains(today) { RoughDay(goal: goal, today: today, reached: reached, open: $planning) }
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.card, in: .rect(cornerRadius: Corner.block))
+        .padding(16).frame(maxWidth: .infinity, maxHeight: Device.isMac ? .infinity : nil, alignment: .topLeading).background(Color.card, in: .rect(cornerRadius: Corner.block))
         .animation(calm ? nil : .snappy, value: done)
         .planPopup($planning, goal: goal, today: today)
         .sheet(isPresented: $looking) {
@@ -126,7 +126,7 @@ struct MonthCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Day.month(month)).font(.title(16)).accessibilityAddTraits(.isHeader)
                     if done == 0 {
-                        Text("Tap a day you did something").font(.body(13)).foregroundStyle(Color.muted)
+                        Text("\(Device.tap) a day you did something").font(.body(13)).foregroundStyle(Color.muted)
                     } else {
                         Text(done == 1 ? "1 day" : "\(done) days").font(.body(13)).foregroundStyle(Color.leaf).contentTransition(.numericText())
                     }

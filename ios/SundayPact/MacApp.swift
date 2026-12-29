@@ -1,0 +1,256 @@
+#if os(macOS)
+import SwiftUI
+
+/// Where I am in the Mac window. The menus and the menu bar change it too.
+@MainActor @Observable final class MacPlace {
+    static let shared = MacPlace()
+    var screen = Screen(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .today
+    var practicing = false
+    var taps = 0  // goes up when the sidebar is clicked, so a screen's own pages close
+
+    func go(_ screen: Screen) { (self.screen, taps) = (screen, taps + 1) }
+}
+
+struct MacScenes: Scene {
+    let store: Store
+    @AppStorage("look") private var look = Look.system
+    @AppStorage("menuBar") private var menuBar = true
+    private var place: MacPlace { .shared }
+
+    var body: some Scene {
+        Window("New Me", id: "main") {
+            RootView()
+                .ours()
+                .environment(store)
+                .preferredColorScheme(look.scheme)
+                .tint(.leaf)
+                .frame(minWidth: 980, minHeight: 640)
+                .background(Color.page)
+                .ignoresSafeArea(edges: .top)  // the sidebar goes on behind the window's buttons
+                #if DEBUG
+                .sheet(isPresented: .constant(Launch.opens("menu"))) { MenuCard().ours().environment(store) }  // for its picture
+                #endif
+                .onOpenURL { store.open(link: $0.absoluteString) }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1220, height: 800)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { place.go(.settings) }.keyboardShortcut(",")
+            }
+            CommandGroup(before: .sidebar) {
+                ForEach(Array(Screen.allCases.dropLast().enumerated()), id: \.element) { i, screen in
+                    Button(screen.name) { place.go(screen) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+                }
+                Divider()
+                Button("Refresh") { Task { await store.load() } }.keyboardShortcut("r")
+                Divider()
+            }
+            CommandGroup(replacing: .help) {
+                Button("How It Works") { place.practicing = true }
+                Link("Group Rules", destination: Site.page("rules.html"))
+                Link("Privacy", destination: Site.page("privacy.html"))
+            }
+        }
+        MenuBarExtra("New Me", systemImage: "leaf.fill", isInserted: $menuBar) {
+            MenuCard().ours().environment(store).preferredColorScheme(look.scheme).tint(.leaf)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+extension Screen {
+    var name: String { rawValue.capitalized }
+    var icon: String {
+        switch self { case .today: "sun.max"; case .tree: "tree"; case .friends: "person.2"; case .you: "leaf"; case .settings: "gearshape" }
+    }
+}
+
+/// The app in its window: a sidebar, and the screen it picked.
+struct MacView: View {
+    let state: PactState
+    @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var covered = false
+    @State private var showingGroup = false
+    private var place: MacPlace { .shared }
+
+    var body: some View {
+        @Bindable var place = place
+        HStack(spacing: 0) {
+            sidebar
+            Group {
+                switch place.screen {
+                case .today: TodayView(state: state, open: { place.go($0) }, covered: $covered)
+                case .tree: TreeScreen(state: state, covered: covered)
+                case .friends: FriendsView(state: state, openTree: { place.go(.tree) })
+                case .you: YouView(state: state, openToday: { place.go(.today) })
+                case .settings: SettingsView()
+                }
+            }
+            .id("\(place.screen) \(place.taps)")
+            .frame(maxWidth: 1240).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.page)
+        }
+        .overlay { BadgeCelebration(state: state, held: covered) }
+        .cover(isPresented: $place.practicing) { PracticeWeek(again: true) { place.practicing = false } }
+        .sheet(isPresented: $showingGroup) { GroupPage() }
+        .task {  // the window can stay open for days, so it looks for news and a new day by itself
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(600))
+                if !Task.isCancelled { await store.load() }
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Screen.allCases, id: \.self) { screen in
+                let on = place.screen == screen
+                Button { place.go(screen) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: screen.icon).font(.system(size: 15)).frame(width: 22)
+                        Text(screen.name).font(on ? .strong(14) : .body(14))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(on ? Color.leaf : .ink)
+                    .padding(.horizontal, 10).frame(minHeight: 36)
+                    .background(on ? Color.well : .clear, in: .rect(cornerRadius: Corner.control)).contentShape(.rect)
+                }
+                .buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
+            }
+            .animation(calm ? nil : .snappy(duration: 0.18), value: place.screen)
+            Spacer()
+            Divider().overlay(Color.line).padding(.bottom, 10)
+            Button { showingGroup = true } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Faces(state: state)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(state.group.name).font(.strong(14)).lineLimit(2).multilineTextAlignment(.leading)
+                        Text(week.owes ? "Your week is ready to post" : week.toSunday).font(.body(13)).foregroundStyle(Color.muted)
+                    }
+                }
+                .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }
+            .buttonStyle(PressStyle()).accessibilityHint("Shows everyone in the group")
+        }
+        .padding(.horizontal, 14).padding(.top, 52).padding(.bottom, 18)
+        .frame(width: 212).background(Color.card)
+    }
+
+    private var week: WeekSoFar { WeekSoFar(state: state, marks: DayMarks(Data())) }
+}
+
+/// My week from the menu bar: mark a day, then get back to what I was doing.
+struct MenuCard: View {
+    @Environment(Store.self) private var store
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @AppStorage(DayMarks.place) private var saved = Data()
+    @AppStorage(GoalPlans.place) private var plans = Data()
+
+    var body: some View {
+        Group {
+            if store.finishedSetup, let state = store.state { card(state) } else { empty }
+        }
+        .frame(width: 330).font(.body(14)).foregroundStyle(Color.ink).background(Color.page)
+        .task { await store.load() }
+    }
+
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WeekScene(days: 0, flowering: false, height: 130)
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Nothing planted yet").font(.title(17))
+                    Text("Set up your group, and your week shows up here.").font(.body(13)).foregroundStyle(Color.muted)
+                }
+                Button("Open New Me") { open() }.buttonStyle(MainButton())
+            }
+            .padding(18)
+        }
+    }
+
+    private func card(_ state: PactState) -> some View {
+        let marks = DayMarks(saved), week = WeekSoFar(state: state, marks: marks)
+        return VStack(alignment: .leading, spacing: 0) {
+            WeekScene(days: week.active, flowering: week.met, height: 130)
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(week.owes ? "How did your week go?" : week.cheer.title).font(.title(17)).accessibilityAddTraits(.isHeader)
+                    Text(week.owes ? "Your group is waiting to hear." : week.goals.isEmpty ? week.cheer.text : "\(week.toSunday). Click a day to mark it.").font(.body(13)).foregroundStyle(Color.muted)
+                }
+                if let sunday = week.marking {
+                    ForEach(week.goals) { goal in promise(goal, Day.week(ending: sunday), marks, state.today) }
+                }
+                if !state.boosts.from.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "heart.fill").font(.system(size: 13)).foregroundStyle(Color.leaf)
+                        Text("\(state.boosts.from.formatted()) \(state.boosts.from.count == 1 ? "is" : "are") rooting for you").font(.body(13)).foregroundStyle(Color.muted)
+                    }
+                }
+                Button(week.owes ? "Post my week" : "Open New Me") { open(.today) }.buttonStyle(MainButton())
+            }
+            .padding(18)
+        }
+        .animation(calm ? nil : .snappy, value: saved)
+    }
+
+    private func promise(_ goal: Goal, _ days: [String], _ marks: DayMarks, _ today: String) -> some View {
+        let small = GoalPlans(plans)[goal.id].smallCounts
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(goal.weekly).lineLimit(1)
+                Spacer(minLength: 8)
+                if !small.isEmpty, days.contains(today), !marks.has(goal.id, today) {
+                    Button(small) { saved = marks.toggled(goal.id, today) }.font(.body(13)).foregroundStyle(Color.leaf).lineLimit(1)
+                        .help("On a rough day, your tiny version counts too").accessibilityHint("Marks today")
+                }
+            }
+            HStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in
+                    DayLeaf(day: day, label: Day.letter(day), on: marks.has(goal.id, day), today: today) { saved = marks.toggled(goal.id, day) }
+                }
+            }
+        }
+    }
+
+    private func open(_ screen: Screen? = nil) {
+        if let screen { MacPlace.shared.go(screen) }
+        openWindow(id: "main")
+        NSApp.activate()
+    }
+}
+
+@MainActor final class MacDelegate: NSObject, NSApplicationDelegate {
+    /// Closing the window leaves the menu bar's leaf, unless that is switched off.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        UserDefaults.standard.object(forKey: "menuBar") as? Bool == false
+    }
+
+    #if DEBUG
+    /// `-shot /path/name` saves a picture of the window, and of a pop-up on it, then quits. See mac-screenshots.sh.
+    func applicationDidFinishLaunching(_ note: Notification) {
+        guard let path = UserDefaults.standard.string(forKey: "shot") else { return }
+        NSApp.setActivationPolicy(.accessory)  // stays out of the way of whoever is using the Mac
+        Task {
+            try? await Task.sleep(for: .seconds(max(UserDefaults.standard.double(forKey: "after"), 3.4)))
+            guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { exit(1) }
+            window.setContentSize(UserDefaults.standard.bool(forKey: "small") ? NSSize(width: 980, height: 640) : NSSize(width: 1220, height: 800))
+            try? await Task.sleep(for: .seconds(0.8))
+            save(window, path + ".png")
+            if let sheet = window.attachedSheet { save(sheet, path + "-popup.png") }
+            exit(0)
+        }
+    }
+
+    private func save(_ window: NSWindow, _ path: String) {
+        // Asks the window server for our own window, even behind others. Swift hides this function, and a view's own drawing leaves out what scrolls.
+        typealias Shoot = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return }
+        let image = unsafeBitCast(found, to: Shoot.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0)?.takeRetainedValue()
+        try? image.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }?.write(to: URL(filePath: path))
+    }
+    #endif
+}
+#endif

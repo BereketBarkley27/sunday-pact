@@ -95,8 +95,9 @@ struct ReviewView: View {
                 Button("Keep my promises") { dismiss() }.buttonStyle(MainButton())
                 Button("Change something") { dismiss(); change() }.buttonStyle(TextLink())
             }
-            .padding(.horizontal, 20).padding(.top, 12).background(Color.page)
+            .padding(.horizontal, 20).padding(.vertical, 12).background(Color.page)
         }
+        .sheetSize(460, 600)
     }
 
     private var opening: String {

@@ -12,6 +12,9 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("look") private var look = Look.system
     @Environment(\.accessibilityReduceMotion) private var calm
+    #if os(macOS)
+    @AppStorage("menuBar") private var menuBar = true
+    #endif
     @State private var reminding = false
     @State private var remindAt = Reminder.time
     @State private var midweek = Reminder.midweek
@@ -21,50 +24,65 @@ struct SettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: Device.isMac ? 20 : 28) {
                 Text("Settings").font(.title(24)).accessibilityAddTraits(.isHeader)
-                section("Appearance") {
-                    HStack(spacing: 8) {
-                        ForEach(Look.allCases, id: \.self) { one in
-                            Button(one.name) { look = one }.buttonStyle(ChoiceButton(picked: look == one))
-                                .accessibilityAddTraits(look == one ? .isSelected : [])
+                Columns {
+                    section("Appearance") {
+                        HStack(spacing: 8) {
+                            ForEach(Look.allCases, id: \.self) { one in
+                                Button(one.name) { look = one }.buttonStyle(ChoiceButton(picked: look == one))
+                                    .accessibilityAddTraits(look == one ? .isSelected : [])
+                            }
+                        }
+                        .animation(calm ? nil : .snappy(duration: 0.2), value: look)
+                    }
+                    section("Reminders") {
+                        Toggle("Remind me on Sundays", isOn: Binding(get: { reminding }, set: setReminder)).tint(.leaf)
+                        if reminding {
+                            DatePicker("Time", selection: $remindAt, displayedComponents: .hourAndMinute)
+                                .onChange(of: remindAt) { _, new in Reminder.time = new }
+                            Toggle("A nudge on Wednesdays too", isOn: $midweek).tint(.leaf)
+                                .onChange(of: midweek) { _, new in Reminder.midweek = new }
+                            Text("If you haven’t posted by Monday, you get one more. If you go quiet, so do we.").font(.body(13)).foregroundStyle(Color.muted)
                         }
                     }
-                    .animation(calm ? nil : .snappy(duration: 0.2), value: look)
-                }
-                section("Reminders") {
-                    Toggle("Remind me on Sundays", isOn: Binding(get: { reminding }, set: setReminder)).tint(.leaf)
-                    if reminding {
-                        DatePicker("Time", selection: $remindAt, displayedComponents: .hourAndMinute)
-                            .onChange(of: remindAt) { _, new in Reminder.time = new }
-                        Toggle("A nudge on Wednesdays too", isOn: $midweek).tint(.leaf)
-                            .onChange(of: midweek) { _, new in Reminder.midweek = new }
-                        Text("If you haven’t posted by Monday, you get one more. If you go quiet, so do we.").font(.body(13)).foregroundStyle(Color.muted)
+                    #if os(macOS)
+                    section("On your iPhone too") {
+                        Text("Your group, the days you mark and your goal plans stay the same on both. They travel through your own iCloud.").foregroundStyle(Color.muted)
+                        Text("Use the same Apple Account on each.").font(.body(13)).foregroundStyle(Color.muted)
                     }
-                }
-                section("About") {
-                    Button { practicing = true } label: {
-                        HStack {
-                            Text("How it works")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted).accessibilityHidden(true)
+                    #endif
+                } aside: {
+                #if os(macOS)
+                    section("Menu bar") {
+                        Toggle("Show New Me in the menu bar", isOn: $menuBar)
+                        Text("Mark a day without opening the window.").font(.body(13)).foregroundStyle(Color.muted)
+                    }
+                #endif
+                    section("About") {
+                        Button { practicing = true } label: {
+                            HStack {
+                                Text("How it works")
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Color.muted).accessibilityHidden(true)
+                            }
+                            .foregroundStyle(Color.ink).frame(minHeight: 32).contentShape(.rect)
                         }
-                        .foregroundStyle(Color.ink).frame(minHeight: 32).contentShape(.rect)
+                        link("Group rules", "rules.html")
+                        link("Privacy", "privacy.html")
+                        link("Contact", "rules.html#contact")
                     }
-                    link("Group rules", "rules.html")
-                    link("Privacy", "privacy.html")
-                    link("Contact", "rules.html#contact")
+                    Button("Leave group and delete my data") { leaving = true }.buttonStyle(TextLink(color: .muted)).frame(maxWidth: .infinity)
                 }
-                Button("Leave group and delete my data") { leaving = true }.buttonStyle(TextLink(color: .muted)).frame(maxWidth: .infinity)
             }
-            .padding(20)
+            .padding(Device.isMac ? 28 : 20)
         }
         .background(Color.page)
-        .navigationBarTitleDisplayMode(.inline)
+        .smallTitle()
         .task { reminding = await Reminder.isOn() }
-        .fullScreenCover(isPresented: $practicing) { PracticeWeek(again: true) { practicing = false } }
+        .cover(isPresented: $practicing) { PracticeWeek(again: true) { practicing = false } }
         .alert("Notifications are off", isPresented: $denied) {
-            Button("Open Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
+            Button("Open Settings") { if let url = Device.notifications { openURL(url) } }
             Button("Not now", role: .cancel) {}
         } message: {
             Text("Turn them on for New Me, then try again.")

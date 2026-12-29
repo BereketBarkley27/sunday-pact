@@ -72,7 +72,13 @@ final class Store {
         pact = fresh
         let seen = try fresh.state(for: place.me, now: Clock.now)
         state = seen
-        if keeps { Kept.pact = fresh }
+        if keeps {
+            Kept.pact = fresh
+            Linked.shared.follow(place.key)
+        }
+        #if os(macOS)
+        guard keeps else { return }  // the sample group stays out of the widgets and reminders
+        #endif
         WidgetSnapshot.publish(seen)
         Reminder.follow(seen)
     }
@@ -238,6 +244,7 @@ final class Store {
         state = nil
         if keeps {
             Kept.pact = nil
+            Linked.shared.erase()
             UserDefaults.standard.removeObject(forKey: DayMarks.place)
             UserDefaults.standard.removeObject(forKey: GoalPlans.place)
         }

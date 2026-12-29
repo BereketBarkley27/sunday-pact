@@ -19,7 +19,7 @@ extension Badges {
     }
 }
 
-/// Which badges this person has already been congratulated for, on this phone.
+/// Which badges this person has already been congratulated for, on this device.
 /// In debug builds, `-badges off` never celebrates and `-badges replay` celebrates again on every launch.
 @MainActor private enum SeenBadges {
     #if DEBUG

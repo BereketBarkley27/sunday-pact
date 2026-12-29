@@ -5,7 +5,9 @@ import WidgetKit
 struct SundayPactWidgets: WidgetBundle {
     var body: some Widget {
         TreeWidget()
+        #if os(iOS)
         CountdownWidget()
+        #endif
     }
 }
 
@@ -152,6 +154,7 @@ struct StillTree: View {
 
 // The countdown, on the Lock Screen. It never shows a name.
 
+#if os(iOS)
 struct CountdownWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "countdown", provider: PactTimeline()) { CountdownView(entry: $0) }
@@ -160,6 +163,7 @@ struct CountdownWidget: Widget {
             .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
+#endif
 
 extension PactEntry {
     var countdown: String {
@@ -172,6 +176,7 @@ extension PactEntry {
     }
 }
 
+#if os(iOS)
 struct CountdownView: View {
     let entry: PactEntry
     @Environment(\.widgetFamily) private var family
@@ -207,3 +212,4 @@ struct CountdownView: View {
         .accessibilityLabel(entry.countdown)
     }
 }
+#endif

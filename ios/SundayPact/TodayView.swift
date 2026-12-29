@@ -3,50 +3,60 @@ import SwiftUI
 /// What to do now: this week's one next step, my promises, and anything a friend sent me.
 struct TodayView: View {
     let state: PactState
-    let open: (MainView.Tab) -> Void
+    let open: (Screen) -> Void
     @Binding var covered: Bool  // the check-in sheet is up, or still sliding away
     @Environment(Store.self) private var store
     @State private var checkingIn = Launch.opens("checkin")
     @State private var reviewing = false
     @State private var resting = false
+    #if os(macOS)
+    @State private var friend: Member?
+    #endif
     @AppStorage(DayMarks.place) private var saved = Data()
     @AppStorage("reviewed") private var reviewed = ""  // the last month looked back on
     @Environment(\.accessibilityReduceMotion) private var calm
 
-    private var owes: Bool { state.round?.isIn == true && state.round?.posted == false }
+    private var owes: Bool { soFar.owes }
     private var friends: [Member] { state.members.filter { $0.id != state.me.id } }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Day.long(state.today)).font(.body(13)).foregroundStyle(Color.muted)
-                    Text("\(greeting), \(state.me.name)").font(.title(24)).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Device.isMac ? 20 : 28) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Day.long(state.today)).font(.body(13)).foregroundStyle(Color.muted)
+                        Text("\(greeting), \(state.me.name)").font(.title(24)).accessibilityAddTraits(.isHeader)
+                    }
+                    #if os(macOS)
+                    Spacer()
+                    if !state.group.full, let url = store.inviteURL { InviteButton(url: url, group: state.group.name).frame(width: 150) }
+                    #endif
                 }
                 .arrive()
-                VStack(spacing: 12) {
-                    next
-                    if rests { restCard.transition(soft) }
+                Columns(side: 320) {
+                    VStack(spacing: 12) {
+                        next
+                        if rests { restCard.transition(soft) }
+                        if !Device.isMac, let review = due { reviewCard(review).transition(soft) }
+                    }
+                    .arrive(1)
+                    if state.round == nil { FirstSteps(state: state) { open(.you) }.arrive(2) }
+                    promises
+                    #if os(macOS)
                     if let review = due { reviewCard(review).transition(soft) }
+                    if marking == nil, !soFar.goals.isEmpty, !DayMarks(saved).days.isEmpty { section("Your days") { RecentDays(goals: state.goals, today: state.today) {} } }
+                    #endif
+                } aside: {
+                    #if os(macOS)
+                    Button { open(.tree) } label: { TreeCard(state: state, paused: covered) }.buttonStyle(PressStyle()).accessibilityHint("Opens the tree").arrive(2)
+                    #endif
+                    if hasNews { section("From your friends") { news }.arrive(4).transition(.asymmetric(insertion: .identity, removal: .opacity)) }
+                    #if os(macOS)
+                    crew.arrive(4)
+                    #endif
                 }
-                .arrive(1)
-                if state.round == nil { FirstSteps(state: state) { open(.you) }.arrive(2) }
-                if !state.goals.contains(where: { !$0.paused }) {
-                    if state.goals.isEmpty && state.round != nil {
-                        section("Your promises") {
-                            row(icon: "plus", title: "Add your first resolution", text: "Up to three, each with one small promise a week") { open(.you) }
-                        }
-                        .arrive(3)
-                    }
-                } else {
-                    section(marking == nil ? "Next week" : "Your promises", note: marking == nil ? "" : "Tap the days you did something. Only you see this.") {
-                        ForEach(state.goals.filter { !$0.paused }) { PromiseDays(goal: $0, sunday: marking, today: state.today) }
-                    }
-                    .arrive(3)
-                }
-                if hasNews { section("From your friends") { news }.arrive(4).transition(.asymmetric(insertion: .identity, removal: .opacity)) }
             }
-            .padding(20)
+            .padding(Device.isMac ? 28 : 20)
             .animation(calm ? nil : .snappy, value: cards)
         }
         .refreshable { await store.load() }
@@ -59,10 +69,65 @@ struct TodayView: View {
         } message: {
             Text("New Sundays won’t count you in until you start again. Your year stays as it is.")
         }
-        .fullScreenCover(isPresented: $checkingIn, onDismiss: { covered = false; if store.state?.round?.posted == true { open(.tree) } }) {
+        .cover(isPresented: $checkingIn, onDismiss: { covered = false; if store.state?.round?.posted == true { open(.tree) } }) {
             if let mine = state.round?.mine { CheckInView(promises: mine.promises, others: state.members.count > 1) }
         }
     }
+
+    @ViewBuilder private var promises: some View {
+        if soFar.goals.isEmpty {
+            if state.goals.isEmpty && state.round != nil {
+                section("Your promises") {
+                    row(icon: "plus", title: "Add your first resolution", text: "Up to three, each with one small promise a week") { open(.you) }
+                }
+                .arrive(3)
+            }
+        } else {
+            section(marking == nil ? "Next week" : "Your promises", note: marking == nil ? "" : "\(Device.tap) the days you did something. Only you see this.") {
+                #if os(macOS)
+                ViewThatFits(in: .horizontal) {
+                    pairs.frame(minWidth: 560)
+                    VStack(spacing: 12) { ForEach(soFar.goals) { PromiseDays(goal: $0, sunday: marking, today: state.today) } }
+                }
+                #else
+                ForEach(soFar.goals) { PromiseDays(goal: $0, sunday: marking, today: state.today) }
+                #endif
+            }
+            .arrive(3)
+        }
+    }
+
+    #if os(macOS)
+    /// Two promises across, where the window has the room.
+    private var pairs: some View {
+        let goals = soFar.goals
+        return VStack(spacing: 12) {
+            ForEach(Array(stride(from: 0, to: goals.count, by: 2)), id: \.self) { i in
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(goals[i..<min(i + 2, goals.count)]) { PromiseDays(goal: $0, sunday: marking, today: state.today) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// Everyone else, next to my own week.
+    private var crew: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Friends").font(.title(18)).accessibilityAddTraits(.isHeader)
+            if friends.isEmpty {
+                Text("It’s better with friends. Even one is enough to start.").font(.body(14)).foregroundStyle(Color.muted)
+            }
+            ForEach(Array(friends.enumerated()), id: \.element.id) { i, member in
+                VStack(spacing: 0) {
+                    if i > 0 { Divider().overlay(Color.line) }
+                    FriendRow(state: state, member: member) { friend = member }
+                }
+            }
+        }
+        .sheet(item: $friend) { FriendPopup(id: $0.id) }
+    }
+    #endif
 
     /// The cards that come and go. The page eases when one does.
     private var cards: [String] {
@@ -92,8 +157,7 @@ struct TodayView: View {
                 Button("See the tree") { open(.tree) }.buttonStyle(ChoiceButton())
             }
         } else {
-            let left = Day.between(state.today, state.next)
-            WeekHero(title: cheer.title, text: cheer.text, tag: left <= 0 ? "Sunday is here" : left == 1 ? "Sunday is tomorrow" : "\(left) days to Sunday",
+            WeekHero(title: cheer.title, text: cheer.text, tag: soFar.toSunday,
                      days: active, flowering: met) {
                 if friends.isEmpty, state.round != nil, let url = store.inviteURL { InviteButton(url: url, group: state.group.name) }
             }
@@ -102,46 +166,15 @@ struct TodayView: View {
 
     // The week so far
 
-    private var goals: [Goal] { state.goals.filter { !$0.paused } }
-    private var week: String { marking ?? state.round?.sunday ?? state.next }
-
-    /// Days this week with something done for any promise.
-    private var active: Int {
-        let marks = DayMarks(saved), ids = goals.map(\.id)
-        return Day.week(ending: week).filter { marks.count(on: $0, ids) > 0 }.count
-    }
-
-    /// Every promise has the days it asks for, or one day when it doesn't say.
-    private var met: Bool {
-        let marks = DayMarks(saved)
-        return !goals.isEmpty && goals.allSatisfy { marks.count($0.id, week: week) >= DayMarks.target(of: $0.weekly) ?? 1 }
-    }
-
-    /// Something true and kind about the week. It never counts what is missing.
-    private var cheer: (title: String, text: String) {
-        if goals.isEmpty { return ("A fresh start", "Add a resolution and this starts to grow.") }
-        if met { return ("You did what you promised", "Every promise got its days this week. Enjoy it.") }
-        switch active {
-        case 0:
-            let kept = state.round?.mine?.promises.filter { $0.kept == true }.count ?? 0
-            if state.round == nil { return ("A fresh start", "Your first check in is \(Day.long(state.next)). Mark a day and watch this grow.") }
-            return ("A new week to grow", kept > 0 ? "You kept \(kept) \(kept == 1 ? "promise" : "promises") last Sunday. Keep it going." : "Mark a day and watch this grow.")
-        case 1: return ("Off to a good start", "One day in, and it’s already growing.")
-        case 2, 3: return ("You’re growing", "\(active) days of showing up this week.")
-        default: return ("What a week", "\(active) days of showing up. Look at it go.")
-        }
-    }
+    private var soFar: WeekSoFar { WeekSoFar(state: state, marks: DayMarks(saved)) }
+    private var active: Int { soFar.active }
+    private var met: Bool { soFar.met }
+    private var cheer: (title: String, text: String) { soFar.cheer }
+    private var marking: String? { soFar.marking }
 
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: Clock.now)
         return hour < 4 ? "Hi" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
-    }
-
-    /// The Sunday that ends the week to mark. Once I have posted on a Sunday, nothing is left to mark until tomorrow.
-    private var marking: String? {
-        if owes { return state.round?.sunday }
-        if state.today == state.round?.sunday { return nil }
-        return (0..<7).lazy.map { Pact.shift(state.next, by: -7 * ($0 + 1)) }.last { $0 >= state.today } ?? state.next
     }
 
     private var restCard: some View {

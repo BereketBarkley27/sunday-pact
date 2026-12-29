@@ -243,6 +243,14 @@ struct RoughDay: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 6).background(Color.well, in: .rect(cornerRadius: Corner.control))
             .transition(.opacity)
+        } else if Device.isMac {  // cards sit side by side there, so this one ends like the one next to it
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(reached ? "You kept this one" : "Done for today").font(.body(14))
+                Text("Anything more is extra.").font(.body(13)).foregroundStyle(Color.muted)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(Color.well, in: .rect(cornerRadius: Corner.control)).transition(.opacity)
         }
     }
 }
@@ -326,6 +334,7 @@ private struct SeasonPage: View {
                 .buttonStyle(MainButton()).padding(20).background(Color.page)
             }
         }
+        .sheetSize(480, 660)
         .presentationCornerRadius(Corner.sheet)
         .sheet(item: $editing) { SnagPopup(goal: goal, snag: $0, season: season) }
         .onAppear {

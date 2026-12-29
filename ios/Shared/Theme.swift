@@ -7,7 +7,11 @@ extension Color {
 
     /// Light and dark are two separate looks. Every color in the app comes from this list, so neither shows up inside the other.
     init(_ light: UInt32, _ dark: UInt32) {
+        #if os(macOS)
+        self.init(nsColor: NSColor(name: nil) { NSColor(Color(hex: $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)) })
+        #else
         self.init(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dark : light)) })
+        #endif
     }
 
     static let page = Color(0xF8FAF8, 0x131916)
@@ -91,6 +95,7 @@ struct Field: View {
             Text(label).font(.body(13)).foregroundStyle(Color.muted).accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.muted), axis: lines > 1 ? .vertical : .horizontal)
                 .lineLimit(lines, reservesSpace: lines > 1)
+                .textFieldStyle(.plain)
                 .font(.body(15))
                 .foregroundStyle(Color.ink)
                 .accessibilityLabel(label)

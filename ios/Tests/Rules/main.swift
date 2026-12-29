@@ -1,5 +1,5 @@
 // Checks the group's rules without a phone:
-// swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks,GoalPlan}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+// swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks,GoalPlan,Ledger}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
 import Foundation
 
 var failures = 0
@@ -189,6 +189,50 @@ for week in 0..<8 {
 t.go("Ana", .rest(false))
 let old = String(data: try! JSONEncoder().encode(t.pact.members), encoding: .utf8)!
 check("words from old weeks are cleared, scores stay", !old.contains("Week 0") && !old.contains("Nice 0") && old.contains("Week 7") && t.see("Ana").streak.count == 8 && t.see("Ana").goals[0].kept == 8)
+
+// My iPhone and my Mac
+struct Mine {
+    var marks = DayMarks(Data()), plans = GoalPlans(Data()), reviewed = "", ledger = Ledger()
+    mutating func note(_ at: Double) { ledger.note(marks: marks, plans: plans, reviewed: reviewed, at: Date(timeIntervalSince1970: at), today: "2027-01-05") }
+    mutating func take(_ other: Mine) {
+        ledger = ledger.merged(with: try! JSONDecoder().decode(Ledger.self, from: JSONEncoder().encode(other.ledger)))
+        (marks, plans, reviewed) = (ledger.dayMarks, ledger.goalPlans, ledger.reviewed)
+    }
+}
+var phone = Mine(), mac = Mine()
+for day in ["2027-01-03", "2027-01-04"] { phone.marks.toggle("a", day) }
+phone.plans = GoalPlans(phone.plans.changed("a") { ($0.why, $0.reach, $0.small) = ("Energy", .stretch, "10 minutes"); $0.keep(.init(id: "1", when: "Tired", then: "Walk")); $0.habit = .init(text: "Shoes", month: "2027-01") })
+phone.reviewed = "me 2026-12"
+phone.note(100)
+mac.note(100)
+mac.take(phone)
+check("a new Mac gets every mark and plan", mac.marks.has("a", "2027-01-03") && mac.marks.has("a", "2027-01-04") && mac.plans["a"] == phone.plans["a"] && mac.reviewed == "me 2026-12")
+let calm = mac.ledger
+mac.note(150)
+check("what arrives is not mistaken for a change made here", mac.ledger == calm)
+phone.marks.toggle("a", "2027-01-03")  // both change while apart
+phone.plans = GoalPlans(phone.plans.changed("a") { $0.why = "My kids" })
+phone.note(200)
+mac.marks.toggle("a", "2027-01-05")
+mac.plans = GoalPlans(mac.plans.changed("a") { $0.small = ""; $0.habit = nil })
+mac.note(210)
+let was = phone
+phone.take(mac)
+mac.take(was)
+check("changes made apart all survive", phone.ledger.marks == mac.ledger.marks && phone.ledger.words == mac.ledger.words && !mac.marks.has("a", "2027-01-03") && phone.marks.has("a", "2027-01-05")
+    && phone.plans["a"].why == "My kids" && phone.plans["a"].small.isEmpty && phone.plans["a"].habit == nil && phone.plans["a"].snags.count == 1)
+mac.marks.toggle("a", "2027-01-04")
+mac.note(5)  // a clock far behind
+phone.take(mac)
+check("the last change wins, even with a slow clock", !phone.marks.has("a", "2027-01-04"))
+phone.plans = GoalPlans(phone.plans.without("a"))
+phone.note(300)
+mac.take(phone)
+check("a removed resolution takes its plan along", mac.plans.plans.isEmpty && phone.ledger.isWithin(mac.ledger))
+var lone = Mine()
+lone.marks.toggle("a", "2025-01-01")
+lone.note(400)
+check("days from over a year ago are let go", lone.ledger.marks.isEmpty)
 
 print(failures == 0 ? "All good" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

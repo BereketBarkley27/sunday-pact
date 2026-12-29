@@ -21,7 +21,7 @@ struct PracticeWeek: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     picture.id("top")
-                    words.padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading)
+                    words.padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading).column()
                         .id(part).transition(calm ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity))
                 }
             }
@@ -29,7 +29,7 @@ struct PracticeWeek: View {
             .onChange(of: part) { scroll.scrollTo("top", anchor: .top) }
         }
         .safeAreaInset(edge: .top, spacing: 0) { bar }
-        .safeAreaInset(edge: .bottom, spacing: 0) { button.padding(.horizontal, 24).padding(.vertical, 12).background(Color.page) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { button.padding(.horizontal, 24).padding(.vertical, 12).column().background(Color.page) }
         .font(.body(15)).foregroundStyle(Color.ink).background(Color.page)
         .animation(calm ? .easeOut(duration: 0.2) : .snappy(duration: 0.4), value: part)
         .animation(calm ? nil : .snappy, value: ran)
@@ -83,7 +83,7 @@ struct PracticeWeek: View {
             }
             .accessibilityElement(children: .ignore).accessibilityLabel(part == .day ? "Tuesday" : "Sunday")
         }
-        .padding(.horizontal, 24).padding(.bottom, 12).background(Color.page)
+        .padding(.horizontal, 24).padding(.top, Device.isMac ? 12 : 0).padding(.bottom, 12).column().background(Color.page)
     }
 
     @ViewBuilder private var picture: some View {
@@ -135,7 +135,7 @@ struct PracticeWeek: View {
 
     private var dayWords: some View {
         VStack(alignment: .leading, spacing: 16) {
-            heading("It’s Tuesday, and you went for a run", "Tap Tuesday to mark it.")
+            heading("It’s Tuesday, and you went for a run", "\(Device.tap) Tuesday to mark it.")
             VStack(alignment: .leading, spacing: 12) {
                 promise(ran ? "Done" : "1 of 2")
                 HStack(spacing: 0) {

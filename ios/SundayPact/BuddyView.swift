@@ -12,7 +12,7 @@ struct BuddyView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            Columns(spacing: 20) {
                 if let buddy {
                     about(buddy)
                 } else {
@@ -20,11 +20,16 @@ struct BuddyView: View {
                     Text(state.members.count < 2 ? "Buddies start once a friend joins the group." : "Buddies are picked each Sunday. Yours will be here on \(Day.long(state.next)).")
                         .foregroundStyle(Color.muted)
                 }
+            } aside: {
+                #if os(macOS)
+                TreeCard(state: state, paused: false)
+                if !state.group.stake.isEmpty { StakeCard(stake: state.group.stake) }
+                #endif
                 if let watcher = state.round?.watcher {
                     Text("\(watcher.name) is checking on you. Buddies rotate every Sunday.").font(.body(13)).foregroundStyle(Color.muted)
                 }
             }
-            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Device.isMac ? 28 : 20).frame(maxWidth: .infinity, alignment: .leading)
             .animation(calm ? nil : Motion.settle, value: sent)
         }
         .refreshable { await store.load() }

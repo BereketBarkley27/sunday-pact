@@ -1,9 +1,11 @@
 import Foundation
 
-/// The days I marked, by resolution. Private, so they never leave the phone.
+/// The days I marked, by resolution. Private: only my own devices share them, see Linked.swift.
 struct DayMarks {
     static let place = "dayMarks"
-    private var days: [String: Set<String>]
+    private(set) var days: [String: Set<String>]
+
+    init(_ days: [String: Set<String>]) { self.days = days }
 
     init(_ saved: Data) { days = (try? JSONDecoder().decode([String: Set<String>].self, from: saved)) ?? [:] }
 

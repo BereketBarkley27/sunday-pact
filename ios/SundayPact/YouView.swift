@@ -16,63 +16,77 @@ struct YouView: View {
     private var badges: [Badge] { state.badges.all }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        Pages(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Your \(String(state.year))").font(.title(24)).accessibilityAddTraits(.isHeader)
-                            Spacer()
-                            Button { path = [.settings] } label: {
-                                Image(systemName: "gearshape").font(.system(size: 19)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
-                            }
-                            .padding(.trailing, -10).accessibilityLabel("Settings")
+                VStack(alignment: .leading, spacing: Device.isMac ? 20 : 12) {
+                    HStack {
+                        Text("Your \(String(state.year))").font(.title(24)).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        #if os(iOS)  // the Mac has it in the sidebar
+                        Button { path = [.settings] } label: {
+                            Image(systemName: "gearshape").font(.system(size: 19)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
                         }
+                        .padding(.trailing, -10).accessibilityLabel("Settings")
+                        #endif
+                    }
+                    Columns(spacing: 32) {
                         if posted { stats } else { waiting.arrive() }
+                        resolutions
+                        #if os(iOS)
+                        days
+                        #endif
+                    } aside: {
+                        #if os(macOS)
+                        days
+                        #endif
+                        badgeGrid
                     }
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Resolutions").font(.title(18)).accessibilityAddTraits(.isHeader)
-                        if state.goals.isEmpty {
-                            Text("Bring up to three things you want this year. Each one gets a small promise you can keep even in a busy week.").font(.body(14)).foregroundStyle(Color.muted)
-                        }
-                        ForEach(Array(state.goals.enumerated()), id: \.element.id) { i, goal in
-                            Button { path = [.goal(goal.id)] } label: { GoalCard(goal: goal, year: state.year, today: state.today) }.buttonStyle(PressStyle()).arrive(i + 2)
-                        }
-                        if state.goals.count < 3 {
-                            Button { adding = true } label: {
-                                Label(state.goals.isEmpty ? "Add your first resolution" : "Add another", systemImage: "plus")
-                            }
-                            .buttonStyle(TextLink())
-                        }
-                    }
-                    if !state.goals.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Your days").font(.title(18)).accessibilityAddTraits(.isHeader)
-                            RecentDays(goals: state.goals, today: state.today, start: openToday)
-                        }
-                    }
-                    badgeGrid
                 }
-                .padding(20)
+                .padding(Device.isMac ? 28 : 20)
             }
             .refreshable { await store.load() }
             .background(Color.page)
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Place.self) { place in
-                Group {
-                    switch place {
-                    case .goal(let id): GoalPage(id: id)
-                    case .settings: SettingsView()
-                    }
+        } page: { place in
+            Group {
+                switch place {
+                case .goal(let id): GoalPage(id: id)
+                case .settings: SettingsView()
                 }
-                .font(.body(15)).foregroundStyle(Color.ink)
             }
+            .font(.body(15)).foregroundStyle(Color.ink)
         }
         .sheet(isPresented: $adding) { NewGoalPopup() }
         .sheet(item: $badge) { BadgePopup(badge: $0) }
         .onAppear {
             if ["goal", "card", "season", "habit", "promise", "small"].contains(where: Launch.opens), path.isEmpty, let first = state.goals.dropFirst(UserDefaults.standard.integer(forKey: "goalAt")).first { path = [.goal(first.id)] }
             if Launch.opens("badge"), badge == nil { badge = badges.first }
+        }
+    }
+
+    private var resolutions: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Resolutions").font(.title(18)).accessibilityAddTraits(.isHeader)
+            if state.goals.isEmpty {
+                Text("Bring up to three things you want this year. Each one gets a small promise you can keep even in a busy week.").font(.body(14)).foregroundStyle(Color.muted)
+            }
+            ForEach(Array(state.goals.enumerated()), id: \.element.id) { i, goal in
+                Button { path = [.goal(goal.id)] } label: { GoalCard(goal: goal, year: state.year, today: state.today) }.buttonStyle(PressStyle()).arrive(i + 2)
+            }
+            if state.goals.count < 3 {
+                Button { adding = true } label: {
+                    Label(state.goals.isEmpty ? "Add your first resolution" : "Add another", systemImage: "plus")
+                }
+                .buttonStyle(TextLink())
+            }
+        }
+    }
+
+    @ViewBuilder private var days: some View {
+        if !state.goals.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Your days").font(.title(18)).accessibilityAddTraits(.isHeader)
+                RecentDays(goals: state.goals, today: state.today, start: openToday)
+            }
         }
     }
 

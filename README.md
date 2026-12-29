@@ -1,8 +1,8 @@
 # New Year, New Me
 
-An iPhone app for keeping New Year's resolutions with friends. Everyone promises something small each week. On Sunday you post how it went, and only then see how your friends did. Every kept promise grows a leaf on the group's tree.
+An iPhone and Mac app for keeping New Year's resolutions with friends. Everyone promises something small each week. On Sunday you post how it went, and only then see how your friends did. Every kept promise grows a leaf on the group's tree.
 
-- `ios/` is the SwiftUI app (iOS 17+). Open `ios/SundayPact.xcodeproj` in Xcode 16 or later.
+- `ios/` is the SwiftUI app (iOS 17+ and macOS 14+, one target for both). Open `ios/SundayPact.xcodeproj` in Xcode 16 or later.
 - `docs/` holds the public pages: the privacy policy and the group rules.
 - `server/` is the first version's Python API. The app no longer uses it. It stays because the rules in the app are checked against it.
 
@@ -12,17 +12,21 @@ There is no server. Groups are kept in the app's own iCloud storage (the CloudKi
 
 Everyone in a group has the key to all of it. "Hidden until you post" is kept by the app, not by a lock.
 
+## iPhone and Mac
+
+Both run the same screens. `Device.swift` holds what differs, and `MacApp.swift` is the Mac's window, menus and menu bar card. The Mac finds the group by itself, because the group's key is in iCloud Keychain. Marked days and goal plans are private, so they go through the person's own iCloud instead (`Linked.swift`). Each device writes only its own copy, and `Ledger.swift` puts them together so the last change to each day or field wins.
+
 ## Try it
 
 Run the app from Xcode with the launch arguments `-demo sunday -finishedSetup YES` (Product > Scheme > Edit Scheme > Run > Arguments). That opens a made-up group in memory, with no iCloud. Other stages: `before`, `posted`, `bloom`, `midweek`, `april`, `review`, `away`. `-demo none` starts at the welcome screen.
 
-`ios/screenshots.sh` takes a picture of each main screen.
+`ios/screenshots.sh` takes a picture of each main screen on iPhone, and `ios/mac-screenshots.sh` on the Mac.
 
 ## Check the rules
 
 ```bash
 mkdir -p build
-swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks,GoalPlan}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
+swiftc ios/SundayPact/{Models,Records,Words,Rules,GroupKey,DayMarks,GoalPlan,Ledger}.swift ios/Tests/Rules/main.swift -o build/rules && build/rules
 swiftc ios/SundayPact/ReminderPlan.swift ios/Tests/Reminders/main.swift -o build/plan && build/plan
 ```
 

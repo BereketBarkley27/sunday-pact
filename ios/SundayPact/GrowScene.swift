@@ -70,18 +70,19 @@ struct GrowScene: View {
     var body: some View {
         GeometryReader { space in
             let u = space.size.width / 320, h = space.size.height
+            let v = Device.isMac ? min(u, h / 150) : u  // a wide window spreads the hills without raising them
             ZStack {
                 sunlight(min(u, h / 140)).position(x: space.size.width * sun.x, y: h * (1 - sun.y))
                     .animation(calm ? nil : .smooth(duration: 1.1), value: sun)
-                Ellipse().fill(Color.hill).opacity(0.55).frame(width: 330 * u, height: 120 * u).position(x: 270 * u, y: h + 10 * u)
-                Ellipse().fill(Color.hill).frame(width: 420 * u, height: 100 * u).position(x: 120 * u, y: h + 20 * u)
+                Ellipse().fill(Color.hill).opacity(0.55).frame(width: 330 * u, height: 120 * v).position(x: 270 * u, y: h + 10 * v)
+                Ellipse().fill(Color.hill).frame(width: 420 * u, height: 100 * v).position(x: 120 * u, y: h + 20 * v)
                 ForEach(0..<min(friends, Self.places.count), id: \.self) { i in
                     let x = Self.places[i], out = grown || calm
-                    standing(Plant(days: i % 2, sways: awake && !calm), tall: h * 0.4, at: CGPoint(x: x * u, y: h - (x > 200 ? 12 : 16) * u))
+                    standing(Plant(days: i % 2, sways: awake && !calm), tall: h * 0.4, at: CGPoint(x: x * u, y: h - (x > 200 ? 12 : 16) * v))
                         .scaleEffect(out ? 1 : 0.1, anchor: UnitPoint(x: x / 320, y: 1)).opacity(out ? 1 : 0)
                         .animation(calm ? nil : .spring(duration: 0.6, bounce: 0.35).delay(0.45 + Double(i) * 0.16), value: grown)
                 }
-                standing(Plant(days: grown || calm ? days : from ?? days, flowering: flowering, sways: awake && !calm), tall: h * 0.74, at: CGPoint(x: 160 * u, y: h - 20 * u))
+                standing(Plant(days: grown || calm ? days : from ?? days, flowering: flowering, sways: awake && !calm), tall: h * 0.74, at: CGPoint(x: 160 * u, y: h - 20 * v))
             }
             .frame(width: space.size.width, height: h)
         }

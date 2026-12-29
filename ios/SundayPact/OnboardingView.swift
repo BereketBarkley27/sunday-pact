@@ -130,7 +130,7 @@ private struct Page<Content: View, Buttons: View>: View {
                     content
                 }
                 .padding(.horizontal, 24).padding(.vertical, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading).column()
                 .geometryGroup()  // rows that are still arriving slide along with the page
                 .offset(x: here || calm ? 0 : CGFloat(way) * 24)  // the page itself fades
             }
@@ -139,7 +139,7 @@ private struct Page<Content: View, Buttons: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { bar }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 4) { buttons }.padding(.horizontal, 24).padding(.vertical, 12).background(Color.page)
+            VStack(spacing: 4) { buttons }.padding(.horizontal, 24).padding(.vertical, 12).column().background(Color.page)
         }
         .background(Color.page)
         .onAppear { withAnimation(.snappy(duration: 0.4)) { here = true } }
@@ -166,7 +166,7 @@ private struct Page<Content: View, Buttons: View>: View {
             }
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 44).padding(.leading, 12).padding(.trailing, 24).background(Color.page)
+        .frame(minHeight: 44).padding(.leading, 12).padding(.trailing, 24).padding(.top, Device.isMac ? 12 : 0).column().background(Color.page)
     }
 }
 
@@ -188,7 +188,7 @@ private struct WelcomePage: View {
                     Text("Promise something small each week. On Sunday, find out how your friends really did.")
                         .foregroundStyle(Color.muted).arrive(6)
                 }
-                .padding(24)
+                .padding(24).column()
             }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -198,7 +198,7 @@ private struct WelcomePage: View {
                 Button("Get started") { store.draft.step = .resolution }.buttonStyle(MainButton())
                 Button("I have an invite") { store.draft.step = .link }.buttonStyle(TextLink()).frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 24).padding(.vertical, 12).background(Color.page)
+            .padding(.horizontal, 24).padding(.vertical, 12).column().background(Color.page)
         }
         .task { await grow() }
     }
@@ -221,10 +221,10 @@ private struct LinkPage: View {
     @State private var link = ""
 
     var body: some View {
-        Page(title: "Join your friends", text: "Open their invite link on this phone, or paste it here.",
+        Page(title: "Join your friends", text: "Open their invite link on this \(Device.name), or paste it here.",
              back: store.draft.written ? .group : .welcome, stage: store.draft.written ? 3 : -1, share: 0.44) {
             Field(label: "Invite link", text: $link, limit: 300)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                .linkField()
         } buttons: {
             Button("Continue") { store.open(link: link) }.buttonStyle(MainButton()).disabled(link.trimmed.isEmpty)
         }
@@ -410,7 +410,7 @@ private struct SendingPage: View {
         VStack(spacing: 16) {
             if let problem = store.deliveryError {
                 Text("Your resolution didn’t send").font(.title(20))
-                Text("You’re in the group, and your words are safe on this phone. \(problem)").foregroundStyle(Color.muted)
+                Text("You’re in the group, and your words are safe on this \(Device.name). \(problem)").foregroundStyle(Color.muted)
                 Button("Try again") { Task { await store.deliver() } }.buttonStyle(MainButton())
                 Button("Change my resolution") { store.draft.step = .resolution }.buttonStyle(TextLink())
             } else {
@@ -433,7 +433,7 @@ private struct SharePage: View {
             if let state = store.state {
                 TreeView(leaves: state.members.flatMap { m in (0..<m.goals).map { _ in Leaf(letter: m.name.prefix(1).uppercased(), kept: true) } },
                          bloomed: false)
-                    .frame(maxWidth: 380).frame(maxWidth: .infinity)
+                    .frame(maxWidth: Device.isMac ? 480 : 380).frame(maxWidth: .infinity)
             }
         } buttons: {
             if let url = store.inviteURL, let name = store.state?.group.name {
@@ -452,8 +452,17 @@ private struct RemindPage: View {
     var body: some View {
         Page(title: "When should we remind you?", text: "A nudge each Sunday to post your week, and one on Monday if you haven’t.",
              at: store.canInvite ? 5 : 4, back: store.canInvite ? .share : nil, stage: 4, before: 3, sun: GrowScene.sun(at: time), share: 0.38) {
+            #if os(macOS)
+            HStack {
+                Text("Every Sunday at")
+                Spacer()
+                DatePicker("Sunday reminder time", selection: $time, displayedComponents: .hourAndMinute).hourWheel().labelsHidden().controlSize(.large)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 56).background(Color.card, in: .rect(cornerRadius: Corner.block))
+            #else
             DatePicker("Sunday reminder time", selection: $time, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
+                .hourWheel().labelsHidden().frame(maxWidth: .infinity)
+            #endif
         } buttons: {
             Button("Remind me at \(time.formatted(date: .omitted, time: .shortened))") {
                 asking = true

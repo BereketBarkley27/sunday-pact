@@ -4,11 +4,12 @@ import SwiftUI
 struct Popup<Content: View>: View {
     @ViewBuilder let content: Content
     @State private var height: CGFloat = 300
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) { content }
-                .padding(.horizontal, 24).padding(.top, 32).padding(.bottom, 16)
+                .padding(.horizontal, 24).padding(.top, Device.isMac ? 44 : 32).padding(.bottom, Device.isMac ? 24 : 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
                     Task { height = new }  // a change made while the sheet is still arriving is ignored
@@ -17,6 +18,10 @@ struct Popup<Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .font(.body(15)).foregroundStyle(Color.ink)
+        #if os(macOS)
+        .overlay(alignment: .topTrailing) { CloseButton { dismiss() }.padding(.top, 4).padding(.trailing, 14) }  // nothing to swipe down here
+        .ours().frame(width: 440, height: min(height, 680))
+        #endif
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Corner.sheet)
@@ -275,6 +280,7 @@ struct GroupPage: View {
         }
         .font(.body(15)).foregroundStyle(Color.ink)
         .background(Color.page)
+        .sheetSize(460, 590)
         .presentationCornerRadius(Corner.sheet)
         .sheet(item: $friend) { FriendPopup(id: $0.id) }
     }
@@ -300,6 +306,6 @@ struct CloseButton: View {
             Image(systemName: "xmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.muted)
                 .frame(width: 32, height: 32).background(Color.well, in: .circle).frame(width: 44, height: 44).contentShape(.rect)
         }
-        .padding(.trailing, -6).accessibilityLabel("Close")
+        .buttonStyle(.plain).keyboardShortcut(.cancelAction).padding(.trailing, -6).accessibilityLabel("Close")
     }
 }

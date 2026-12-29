@@ -42,6 +42,7 @@ struct GoalPage: View {
     let id: String
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leavePage) private var leavePage
     @State private var confirming = false
     @AppStorage(GoalPlans.place) private var stored = Data()
 
@@ -50,8 +51,9 @@ struct GoalPage: View {
     var body: some View {
         ScrollView {
             if let goal, let state = store.state {
-                VStack(alignment: .leading, spacing: 28) {
+                Columns {
                     PlanStem(goal: goal, year: state.year, today: state.today)
+                } aside: {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("How it’s going").font(.title(18)).accessibilityAddTraits(.isHeader)
                         YearCard(goal: goal, year: state.year)
@@ -66,12 +68,12 @@ struct GoalPage: View {
                         Button("Remove") { confirming = true }.buttonStyle(ChoiceButton())
                     }
                 }
-                .padding(20)
+                .padding(Device.isMac ? 28 : 20)
             }
         }
         .background(Color.page)
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: goal == nil) { _, gone in if gone { dismiss() } }
+        .smallTitle()
+        .onChange(of: goal == nil) { _, gone in if gone { leavePage?() ?? dismiss() } }
         .confirmationDialog("Remove “\(goal?.text ?? "")”?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 Task { if await store.change(.editGoal(id, status: "dropped")) { stored = GoalPlans(stored).without(id) } }  // the reasons go with it

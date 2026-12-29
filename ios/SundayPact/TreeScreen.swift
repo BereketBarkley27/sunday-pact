@@ -28,16 +28,23 @@ struct TreeScreen: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(PressStyle()).accessibilityHint("Shows everyone in the group")
-                Button { explaining = true } label: { hero }.buttonStyle(PressStyle()).accessibilityHint("Explains how the tree grows")
-                HStack(spacing: 8) {
-                    ForEach(Part.allCases, id: \.self) { one in
-                        Button(one.rawValue) { show(one) }.buttonStyle(ChoiceButton(picked: part == one, soft: true))
-                            .accessibilityAddTraits(part == one ? .isSelected : [])
+                Columns(spacing: 20) {
+                    Button { explaining = true } label: { TreeCard(state: state, paused: covered) }.buttonStyle(PressStyle()).accessibilityHint("Explains how the tree grows")
+                #if os(macOS)
+                    if !state.group.stake.isEmpty { StakeCard(stake: state.group.stake) }
+                    if state.round != nil { VStack(alignment: .leading, spacing: 14) { TreeLines(state: state) }.padding(.top, 4) }  // before that, the list has them
+                #endif
+                } aside: {
+                    HStack(spacing: 8) {
+                        ForEach(Part.allCases, id: \.self) { one in
+                            Button(one.rawValue) { show(one) }.buttonStyle(ChoiceButton(picked: part == one, soft: true))
+                                .accessibilityAddTraits(part == one ? .isSelected : [])
+                        }
                     }
+                    if part == .week { week } else { past }
                 }
-                if part == .week { week } else { past }
             }
-            .padding(20)
+            .padding(Device.isMac ? 28 : 20)
         }
         .refreshable { await store.load() }
         .background(Color.page)
@@ -50,52 +57,6 @@ struct TreeScreen: View {
     private func show(_ one: Part) {
         guard one != part else { return }
         withAnimation(calm ? nil : .easeInOut(duration: 0.25)) { (part, turns) = (one, turns + 1) }
-    }
-
-    // The tree
-
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TreeView(leaves: leaves, bloomed: state.round?.bloomed ?? false, paused: covered,
-                     bloomID: state.round.map { "\(state.me.id) \($0.sunday)" }).padding(.bottom, 8)
-            Text(headline).font(.title(20))
-            Text(detail).font(.body(14)).foregroundStyle(Color.muted)
-            if let round = state.round, round.unlocked { TargetBar(kept: round.kept ?? 0, target: round.target, total: round.total).padding(.top, 10) }
-        }
-        .multilineTextAlignment(.leading)
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: Corner.block))
-    }
-
-    private var leaves: [Leaf] {
-        if let round = state.round {
-            return round.people.flatMap { p in p.promises.map { Leaf(letter: letter(p.id, p.name), kept: $0.kept == true) } }
-        }
-        return state.members.flatMap { m in (0..<m.goals).map { _ in Leaf(letter: letter(m.id, m.name), kept: false) } }
-    }
-
-    private func letter(_ id: String, _ name: String) -> String {
-        let first = name.prefix(1).uppercased()
-        let shared = state.members.contains { $0.id != id && $0.name.prefix(1).uppercased() == first }
-        return shared ? String(name.prefix(2)).capitalized : first
-    }
-
-    private var headline: String {
-        guard let round = state.round else { return "Your tree is planted" }
-        guard round.unlocked else { return "Grow your leaves" }
-        return round.bloomed ? "In full bloom" : "\(round.kept ?? 0) of \(round.total) promises kept"
-    }
-
-    private var detail: String {
-        guard let round = state.round else { return "Every promise you keep fills in a leaf. First check-in is \(Day.long(state.next))." }
-        let done = round.people.count - round.waiting.count
-        guard round.unlocked else {
-            return done == 0 ? "Be the first to post this week." : "\(done) \(done == 1 ? "friend has" : "friends have") posted. Share your week to see how they did."
-        }
-        if round.bloomed { return "\(round.kept ?? 0) of \(round.total) kept. You needed \(round.target)." }
-        let gap = round.target - (round.kept ?? 0), more = "\(gap) more \(gap == 1 ? "leaf" : "leaves") to bloom"
-        if !round.waiting.isEmpty { return "\(more). Still waiting on \(round.waiting.map(\.name).formatted())." }
-        return state.group.stake.isEmpty ? "\(gap) short of blooming. New week, new leaves." : "\(gap) short of blooming. You all agreed: \(state.group.stake)."
     }
 
     // Under the tree
@@ -328,5 +289,55 @@ struct FeedRow: View {
     private var cheerText: String {
         let n = person.cheers?.count ?? 0
         return n == 0 ? "Cheer" : n == 1 ? "1 cheer" : "\(n) cheers"
+    }
+}
+
+/// The tree this week, and how close it is to blooming.
+struct TreeCard: View {
+    let state: PactState
+    let paused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TreeView(leaves: leaves, bloomed: state.round?.bloomed ?? false, paused: paused,
+                     bloomID: state.round.map { "\(state.me.id) \($0.sunday)" }).padding(.bottom, 8)
+            Text(headline).font(.title(20))
+            Text(detail).font(.body(14)).foregroundStyle(Color.muted)
+            if let round = state.round, round.unlocked { TargetBar(kept: round.kept ?? 0, target: round.target, total: round.total).padding(.top, 10) }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.card, in: .rect(cornerRadius: Corner.block))
+    }
+
+    private var leaves: [Leaf] {
+        if let round = state.round {
+            return round.people.flatMap { p in p.promises.map { Leaf(letter: letter(p.id, p.name), kept: $0.kept == true) } }
+        }
+        return state.members.flatMap { m in (0..<m.goals).map { _ in Leaf(letter: letter(m.id, m.name), kept: false) } }
+    }
+
+    private func letter(_ id: String, _ name: String) -> String {
+        let first = name.prefix(1).uppercased()
+        let shared = state.members.contains { $0.id != id && $0.name.prefix(1).uppercased() == first }
+        return shared ? String(name.prefix(2)).capitalized : first
+    }
+
+    private var headline: String {
+        guard let round = state.round else { return "Your tree is planted" }
+        guard round.unlocked else { return "Grow your leaves" }
+        return round.bloomed ? "In full bloom" : "\(round.kept ?? 0) of \(round.total) promises kept"
+    }
+
+    private var detail: String {
+        guard let round = state.round else { return "Every promise you keep fills in a leaf. First check-in is \(Day.long(state.next))." }
+        let done = round.people.count - round.waiting.count
+        guard round.unlocked else {
+            return done == 0 ? "Be the first to post this week." : "\(done) \(done == 1 ? "friend has" : "friends have") posted. Share your week to see how they did."
+        }
+        if round.bloomed { return "\(round.kept ?? 0) of \(round.total) kept. You needed \(round.target)." }
+        let gap = round.target - (round.kept ?? 0), more = "\(gap) more \(gap == 1 ? "leaf" : "leaves") to bloom"
+        if !round.waiting.isEmpty { return "\(more). Still waiting on \(round.waiting.map(\.name).formatted())." }
+        return state.group.stake.isEmpty ? "\(gap) short of blooming. New week, new leaves." : "\(gap) short of blooming. You all agreed: \(state.group.stake)."
     }
 }

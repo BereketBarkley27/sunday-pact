@@ -5,7 +5,14 @@ struct SundayPactApp: App {
     @State private var store = Store()
     @AppStorage("look") private var look = Look.system
 
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(MacDelegate.self) private var delegate
+    #endif
+
     var body: some Scene {
+        #if os(macOS)
+        MacScenes(store: store)
+        #else
         WindowGroup {
             RootView()
                 .environment(store)
@@ -13,8 +20,12 @@ struct SundayPactApp: App {
                 .tint(.leaf)
                 .onOpenURL { store.open(link: $0.absoluteString) }
         }
+        #endif
     }
 }
+
+/// The main screens. Settings has its own only on the Mac; on iPhone it opens from You.
+enum Screen: String, CaseIterable { case today, tree, friends, you, settings }
 
 struct RootView: View {
     @Environment(Store.self) private var store
@@ -26,7 +37,11 @@ struct RootView: View {
             if !store.signedIn || !store.finishedSetup {
                 OnboardingView()
             } else if let state = store.state {
+                #if os(macOS)
+                MacView(state: state)
+                #else
                 MainView(state: state)
+                #endif
             } else {
                 LoadingView()
             }
@@ -64,8 +79,9 @@ struct LoadingView: View {
     }
 }
 
+#if os(iOS)
 struct MainView: View {
-    enum Tab: String { case today, tree, friends, you }
+    typealias Tab = Screen
     let state: PactState
     @State private var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .today
     @State private var covered = false
@@ -84,3 +100,4 @@ struct MainView: View {
         .overlay { BadgeCelebration(state: state, held: covered) }
     }
 }
+#endif

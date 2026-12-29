@@ -48,7 +48,7 @@ for part in 0 1 2 3; do shoot "19-practice-$part" none today -practiced NO -onbo
 shoot 20-resolution none today -onboardingStep resolution
 shoot 21-promise none today -onboardingStep promise
 shoot 22-start none today -onboardingStep group
-shoot 23-join none today -onboardingStep join -onboardingInvite https://www.icloud.com/share/sample
+shoot 23-join none today -onboardingStep join -onboardingInvite 'sundaypact://join#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 shoot 24-share before today -finishedSetup NO -onboardingStep share
 shoot 25-remind before today -finishedSetup NO -onboardingStep remind
 shoot 26-dark-today midweek today -look dark

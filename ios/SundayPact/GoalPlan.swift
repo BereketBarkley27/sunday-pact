@@ -39,10 +39,12 @@ struct GoalPlan: Codable, Equatable {
     }
 }
 
-/// Every resolution's plan. Private, so they never leave the phone.
+/// Every resolution's plan. Private: only my own devices share them, see Linked.swift.
 struct GoalPlans {
     static let place = "goalPlans"
-    private var plans: [String: GoalPlan]
+    private(set) var plans: [String: GoalPlan]
+
+    init(_ plans: [String: GoalPlan]) { self.plans = plans }
 
     init(_ saved: Data) { plans = (try? JSONDecoder().decode([String: GoalPlan].self, from: saved)) ?? [:] }
 

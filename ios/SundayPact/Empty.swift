@@ -79,7 +79,7 @@ struct FirstSteps: View {
                             line("Invite a friend", "Your tree has room for nine more", friends)
                         }
                         Divider().overlay(Color.line)
-                        line("Mark a day", "Tap today below when you’ve done something", marked, goes: false)
+                        line("Mark a day", "\(Device.tap) today below when you’ve done something", marked, goes: false)
                         Divider().overlay(Color.line)
                         Button { remind() } label: { line("Set a Sunday reminder", "So the week doesn’t slip by", reminding) }.allowsHitTesting(!reminding)
                     }
@@ -90,7 +90,7 @@ struct FirstSteps: View {
         }
         .task { reminding = await Reminder.isOn() }
         .alert("Notifications are off", isPresented: $denied) {
-            Button("Open Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
+            Button("Open Settings") { if let url = Device.notifications { openURL(url) } }
             Button("Not now", role: .cancel) {}
         } message: {
             Text("Turn them on for New Me, then try again.")
