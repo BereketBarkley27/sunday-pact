@@ -1,6 +1,19 @@
 #if os(macOS)
 import SwiftUI
 
+/// Gives the menu bar's window the look picked in Settings. `preferredColorScheme` only reaches ordinary windows.
+private struct Appearance: NSViewRepresentable {
+    let look: Look
+
+    final class Reader: NSView {
+        var picked: NSAppearance? { didSet { window?.appearance = picked } }
+        override func viewDidMoveToWindow() { window?.appearance = picked }
+    }
+
+    func makeNSView(context: Context) -> Reader { Reader() }
+    func updateNSView(_ view: Reader, context: Context) { view.picked = look.scheme.flatMap { NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) } }
+}
+
 /// Where I am in the Mac window. The menus and the menu bar change it too.
 @MainActor @Observable final class MacPlace {
     static let shared = MacPlace()
@@ -53,7 +66,7 @@ struct MacScenes: Scene {
             }
         }
         MenuBarExtra("New Me", systemImage: "leaf.fill", isInserted: $menuBar) {
-            MenuCard().ours().environment(store).preferredColorScheme(look.scheme).tint(.leaf)
+            MenuCard().ours().environment(store).tint(.leaf).background(Appearance(look: look))
         }
         .menuBarExtraStyle(.window)
     }
@@ -229,6 +242,43 @@ struct MenuCard: View {
     }
 
     #if DEBUG
+    /// `-steps "544,454; type Good week; esc"` clicks those points of the front window, from its top left, and types or presses Esc, before the
+    /// picture. "menu bar" opens the card. They are real mouse events, so this tries the buttons themselves.
+    private func act(on window: NSWindow) async {
+        let steps = (UserDefaults.standard.string(forKey: "steps") ?? "").split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+        for (n, step) in steps.enumerated() {
+            let card = NSApp.windows.first { $0.isVisible && $0.className.contains("MenuBarExtra") }
+            let front = window.attachedSheet ?? card ?? window
+            var did = true
+            if step == "menu bar" {
+                let bar = NSApp.windows.first { $0.className.contains("StatusBar") }
+                did = bar?.contentView.flatMap(button).map { $0.performClick(nil) } != nil
+            } else if step == "esc" {
+                for kind in [NSEvent.EventType.keyDown, .keyUp] {
+                    NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
+                                     context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53).map { NSApp.sendEvent($0) }
+                }
+            } else if step.hasPrefix("type ") {
+                did = (front.firstResponder as? NSTextView)?.insertText(String(step.dropFirst(5)), replacementRange: NSRange(location: NSNotFound, length: 0)) != nil
+            } else {
+                let spot = step.split(separator: ",").compactMap { Double($0) }
+                if spot.count == 2 { click(NSPoint(x: spot[0], y: front.frame.height - spot[1]), in: front) } else { did = false }
+            }
+            print(did ? "did    " : "MISSED ", step)
+            try? await Task.sleep(for: .seconds(1.2))
+            if UserDefaults.standard.bool(forKey: "each") { save(window.attachedSheet ?? NSApp.windows.first { $0.isVisible && $0.className.contains("MenuBarExtra") } ?? window, "\(UserDefaults.standard.string(forKey: "shot") ?? "")-\(n + 1).png") }
+        }
+    }
+
+    private func button(in view: NSView) -> NSButton? { view as? NSButton ?? view.subviews.lazy.compactMap(button).first }
+
+    private func click(_ spot: NSPoint, in window: NSWindow) {
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            NSEvent.mouseEvent(with: kind, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                               context: nil, eventNumber: 0, clickCount: 1, pressure: 1).map { window.sendEvent($0) }
+        }
+    }
+
     /// `-shot /path/name` saves a picture of the window, and of a pop-up on it, then quits. See mac-screenshots.sh.
     func applicationDidFinishLaunching(_ note: Notification) {
         guard let path = UserDefaults.standard.string(forKey: "shot") else { return }
@@ -238,7 +288,9 @@ struct MenuCard: View {
             guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { exit(1) }
             window.setContentSize(UserDefaults.standard.bool(forKey: "small") ? NSSize(width: 980, height: 640) : NSSize(width: 1220, height: 800))
             try? await Task.sleep(for: .seconds(0.8))
+            await act(on: window)
             save(window, path + ".png")
+            if let menu = NSApp.windows.first(where: { $0.isVisible && $0.className.contains("MenuBarExtra") }) { save(menu, path + "-menu.png") }
             if let sheet = window.attachedSheet { save(sheet, path + "-popup.png") }
             exit(0)
         }
