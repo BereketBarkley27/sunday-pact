@@ -34,7 +34,7 @@ struct Plant: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .animation(calm ? nil : .spring(duration: 0.6, bounce: 0.35), value: days)
         .animation(calm ? nil : .spring(duration: 0.6, bounce: 0.45), value: flowering)
-        .animation(sways ? Animation.easeInOut(duration: 3).repeatForever() : nil) {
+        .animation(sways ? Animation.easeInOut(duration: 3).breathing : nil) {
             $0.rotationEffect(.degrees(calm ? 0 : sways ? 1.5 : -1.5), anchor: .bottom)
         }
     }
@@ -103,7 +103,7 @@ struct GrowScene: View {
     private func sunlight(_ u: CGFloat) -> some View {
         ZStack {
             Circle().fill(Color.sun).opacity(0.35).frame(width: 66 * u, height: 66 * u)
-                .animation(awake && !calm ? Animation.easeInOut(duration: 4).repeatForever() : nil) { $0.scaleEffect(awake && !calm ? 1.12 : 1) }
+                .animation(awake && !calm ? Animation.easeInOut(duration: 4).breathing : nil) { $0.scaleEffect(awake && !calm ? 1.12 : 1) }
             Circle().fill(Color.sun).frame(width: 42 * u, height: 42 * u)
         }
     }

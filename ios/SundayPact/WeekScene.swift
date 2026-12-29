@@ -15,7 +15,7 @@ struct WeekScene: View {
             let scale = space.size.height / Self.canvas.height, wide = space.size.width / scale, u = wide / Self.canvas.width
             ZStack {
                 Circle().fill(Color.sun).opacity(0.35).frame(width: 66, height: 66)
-                    .animation(sways ? Animation.easeInOut(duration: 4).repeatForever() : nil) { $0.scaleEffect(sways ? 1.12 : 1) }
+                    .animation(sways ? Animation.easeInOut(duration: 4).breathing : nil) { $0.scaleEffect(sways ? 1.12 : 1) }
                     .position(x: 256 * u, y: 50)
                 Circle().fill(Color.sun).frame(width: 42, height: 42).position(x: 256 * u, y: 50)
                 Ellipse().fill(Color.hill).opacity(0.55).frame(width: 330 * u, height: 120).position(x: 270 * u, y: 166)

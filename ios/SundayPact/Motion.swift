@@ -5,6 +5,11 @@ enum Motion {
     static let settle = Animation.spring(duration: 0.45, bounce: 0.22)
 }
 
+extension Animation {
+    /// Back and forth for as long as it shows. On the Mac only a few times: a window can stay open all day, and there every frame costs power.
+    var breathing: Animation { Device.isMac ? repeatCount(3, autoreverses: true) : repeatForever() }
+}
+
 /// A card or row that gives a little under the finger. For anything tappable that isn't a MainButton or ChoiceButton.
 struct PressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var calm

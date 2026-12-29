@@ -33,7 +33,7 @@ struct TreeView: View {
             let scale = space.size.width / TreeLayout.canvas.width
             ZStack {
                 TreeLayout.ground.stroke(Color.wood, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                crown.animation(sways ? Animation.easeInOut(duration: 3.6).repeatForever() : nil) {
+                crown.animation(sways ? Animation.easeInOut(duration: 3.6).breathing : nil) {
                     $0.rotationEffect(.degrees(calm ? 0 : sways ? 0.7 : -0.7), anchor: UnitPoint(x: 0.5, y: 222 / TreeLayout.canvas.height))
                 }
                 if !calm {
